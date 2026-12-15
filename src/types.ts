@@ -15,6 +15,8 @@ export type Todo = {
   created: string;
   project: string | null;
   notes: string;
+  /** Whether the notes were left open; null for todos saved before this was remembered. */
+  notesOpen: boolean | null;
   filename: string;
   day: string;
 };
@@ -25,6 +27,7 @@ export type TodoPatch = {
   status?: Status;
   priority?: Priority;
   project?: string;
+  notesOpen?: boolean;
 };
 
 export type PrepareToday = {

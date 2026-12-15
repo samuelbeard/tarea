@@ -52,6 +52,8 @@ pub struct Todo {
     pub created: String,
     pub project: Option<String>,
     pub notes: String,
+    /// Whether the notes were left open. None for todos saved before this was remembered.
+    pub notes_open: Option<bool>,
     pub filename: String,
     pub day: String,
     /// Position within the day, set once the day has been reordered. Unordered todos follow,
@@ -63,8 +65,15 @@ pub struct Todo {
     pub extra: Mapping,
 }
 
-const KNOWN_KEYS: [&str; 7] = [
-    "id", "title", "status", "priority", "created", "project", "order",
+const KNOWN_KEYS: [&str; 8] = [
+    "id",
+    "title",
+    "status",
+    "priority",
+    "created",
+    "project",
+    "order",
+    "notes_open",
 ];
 
 /// The day's own notes, kept beside its todos. It is plain markdown with no frontmatter.
@@ -91,6 +100,12 @@ struct Frontmatter {
         deserialize_with = "lenient_order"
     )]
     order: Option<u32>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_bool"
+    )]
+    notes_open: Option<bool>,
 }
 
 /// Reads `order` without failing the whole file when it has been hand-edited into nonsense.
@@ -98,6 +113,11 @@ fn lenient_order<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<u32>,
     Ok(Value::deserialize(de)?
         .as_u64()
         .and_then(|n| u32::try_from(n).ok()))
+}
+
+/// Reads a flag, ignoring a hand-edited value that isn't true or false.
+fn lenient_bool<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<bool>, D::Error> {
+    Ok(Value::deserialize(de)?.as_bool())
 }
 
 /// Reads `priority`, treating a hand-edited value it doesn't know as normal.
@@ -130,6 +150,7 @@ pub struct TodoPatch {
     pub status: Option<Status>,
     pub priority: Option<Priority>,
     pub project: Option<String>,
+    pub notes_open: Option<bool>,
 }
 
 fn new_id() -> String {
@@ -330,6 +351,7 @@ fn read_todo(path: &Path, day: &str) -> Result<Todo, String> {
         project: meta.project.and_then(|project| clean_project(&project)),
         order: meta.order,
         notes,
+        notes_open: meta.notes_open,
         filename: path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -352,6 +374,7 @@ fn write_todo(path: &Path, todo: &Todo) -> Result<(), String> {
         created: todo.created.clone(),
         project: todo.project.clone(),
         order: todo.order,
+        notes_open: todo.notes_open,
     };
     let raw = render(&meta, &todo.extra, &todo.notes)?;
     write_atomic(path, &raw)
@@ -571,6 +594,7 @@ fn add_todo(
         created: today.format("%Y-%m-%d").to_string(),
         project: project.and_then(clean_project),
         notes: String::new(),
+        notes_open: None,
         filename,
         day: day.to_string(),
         order: None,
@@ -589,7 +613,14 @@ fn edit_todo(library: &Path, day: &str, id: &str, patch: TodoPatch) -> Result<To
     if let Some(notes) = patch.notes {
         todo.notes = notes.trim().to_string();
     }
+    if let Some(notes_open) = patch.notes_open {
+        todo.notes_open = Some(notes_open);
+    }
     if let Some(status) = patch.status {
+        // Finishing a todo tucks its notes away.
+        if status == Status::Complete && todo.status != Status::Complete {
+            todo.notes_open = Some(false);
+        }
         todo.status = status;
     }
     if let Some(priority) = patch.priority {
@@ -812,6 +843,7 @@ pub fn update_todo(
     status: Option<String>,
     priority: Option<String>,
     project: Option<String>,
+    notes_open: Option<bool>,
 ) -> Result<Todo, String> {
     crate::library::with_library(&app, |library| {
         let status = status.map(|value| parse_status(&value)).transpose()?;
@@ -826,6 +858,7 @@ pub fn update_todo(
                 status,
                 priority,
                 project,
+                notes_open,
             },
         )
     })
@@ -921,6 +954,7 @@ mod tests {
                 status: Some(Status::Complete),
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();
@@ -982,6 +1016,7 @@ mod tests {
                 status: None,
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1064,6 +1099,7 @@ mod tests {
                 status: Some(Status::Complete),
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1078,6 +1114,7 @@ mod tests {
                 status: Some(Status::Cancelled),
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1130,6 +1167,7 @@ mod tests {
                     status: Some(status),
                     priority: None,
                     project: None,
+                    notes_open: None,
                 },
             )
             .unwrap();
@@ -1167,6 +1205,7 @@ mod tests {
             status: None,
             priority: Some(priority),
             project: None,
+            notes_open: None,
         };
 
         let high = edit_todo(library.path(), &iso(oct6), &todo.id, patch(Priority::High)).unwrap();
@@ -1186,6 +1225,70 @@ mod tests {
         .unwrap();
         let raw = fs::read_to_string(path.join(&normal.filename)).unwrap();
         assert!(!raw.contains("priority"));
+    }
+
+    #[test]
+    fn notes_open_is_remembered_and_closed_on_completion() {
+        let library = TempDir::new("notes-open");
+        let oct6 = day(2026, 10, 6);
+        let todo = add_todo(library.path(), &iso(oct6), "Read", None, oct6).unwrap();
+        let path = library.path().join("2026-10-06");
+        assert_eq!(todo.notes_open, None);
+        let raw = fs::read_to_string(path.join(&todo.filename)).unwrap();
+        assert!(!raw.contains("notes_open"));
+
+        let patch = |status, notes_open| TodoPatch {
+            title: None,
+            notes: None,
+            status,
+            priority: None,
+            project: None,
+            notes_open,
+        };
+        let opened = edit_todo(
+            library.path(),
+            &iso(oct6),
+            &todo.id,
+            patch(None, Some(true)),
+        )
+        .unwrap();
+        let raw = fs::read_to_string(path.join(&opened.filename)).unwrap();
+        assert!(raw.contains("notes_open: true"));
+        assert_eq!(
+            read_day(library.path(), "2026-10-06").unwrap()[0].notes_open,
+            Some(true)
+        );
+
+        // Other statuses leave the notes as they were.
+        let started = edit_todo(
+            library.path(),
+            &iso(oct6),
+            &todo.id,
+            patch(Some(Status::InProgress), None),
+        )
+        .unwrap();
+        assert_eq!(started.notes_open, Some(true));
+
+        let done = edit_todo(
+            library.path(),
+            &iso(oct6),
+            &todo.id,
+            patch(Some(Status::Complete), None),
+        )
+        .unwrap();
+        assert_eq!(done.notes_open, Some(false));
+        let raw = fs::read_to_string(path.join(&done.filename)).unwrap();
+        assert!(raw.contains("notes_open: false"));
+
+        // Reopening the notes of a finished todo still sticks.
+        let reopened = edit_todo(
+            library.path(),
+            &iso(oct6),
+            &todo.id,
+            patch(None, Some(true)),
+        )
+        .unwrap();
+        assert_eq!(reopened.notes_open, Some(true));
     }
 
     #[test]
@@ -1266,6 +1369,7 @@ mod tests {
                 status: None,
                 priority: None,
                 project: Some("   ".into()),
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1285,6 +1389,7 @@ mod tests {
                 status: None,
                 priority: None,
                 project: Some("Website redesign".into()),
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1405,6 +1510,7 @@ mod tests {
                 status: Some(Status::Complete),
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();
@@ -1435,6 +1541,7 @@ mod tests {
                 status: None,
                 priority: None,
                 project: None,
+                notes_open: None,
             },
         )
         .unwrap();

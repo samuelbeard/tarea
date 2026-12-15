@@ -326,6 +326,43 @@ button {
   text-transform: uppercase;
 }
 
+.project-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+  padding: 2px 6px 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.project-toggle:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.project-toggle svg {
+  flex: none;
+  transform: rotate(90deg);
+  transition: transform 0.12s ease;
+}
+
+.project-group.is-collapsed .project-toggle svg {
+  transform: none;
+}
+
+.project-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
 .project-editor {
   position: fixed;
   z-index: 30;

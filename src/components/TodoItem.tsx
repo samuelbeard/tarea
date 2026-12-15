@@ -54,7 +54,10 @@ export function TodoItem({
 }: TodoItemProps) {
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(todo.title);
-  const [notesOpen, setNotesOpen] = useState(todo.notes.length > 0);
+  // Todos saved before this was remembered open when they have notes.
+  const [notesOpen, setNotesOpen] = useState(
+    todo.notesOpen ?? todo.notes.length > 0,
+  );
   const [editingNotes, setEditingNotes] = useState(false);
   const [draftNotes, setDraftNotes] = useState(todo.notes);
   const [editingProject, setEditingProject] = useState(false);
@@ -83,6 +86,13 @@ export function TodoItem({
     setDraftTitle(todo.title);
     setDraftProject(todo.project ?? "");
   }, [todo.title, todo.project]);
+
+  // Follows the saved state, which completing a todo also sets (to closed).
+  useEffect(() => {
+    if (todo.notesOpen === null) return;
+    setNotesOpen(todo.notesOpen);
+    if (!todo.notesOpen) setEditingNotes(false);
+  }, [todo.notesOpen]);
 
   // An autosave reloads the todo, which mustn't overwrite what is still being typed.
   useEffect(() => {
@@ -263,15 +273,14 @@ export function TodoItem({
     setEditingProject(true);
   }
 
+  /** Opens or closes the notes and remembers which, so the todo looks the same next visit. */
   function toggleNotes() {
-    setNotesOpen((open) => {
-      if (open) {
-        setEditingNotes(false);
-        return false;
-      }
-      if (!todo.notes.trim()) setEditingNotes(true);
-      return true;
-    });
+    const open = !notesOpen;
+    setNotesOpen(open);
+    setEditingNotes(open && !todo.notes.trim());
+    void onUpdate(todo.id, { notesOpen: open }).catch(() =>
+      setNotesOpen(!open),
+    );
   }
 
   /** The left-click action: each status either completes or reopens the todo. */

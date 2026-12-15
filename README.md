@@ -33,6 +33,7 @@ status: incomplete   # incomplete, in_progress, blocked, complete or cancelled
 priority: high       # left out when normal
 created: '2026-10-21'
 project: Errands     # optional
+notes_open: false    # whether the notes were left open; set to false on completion
 ---
 
 Oat, not dairy.

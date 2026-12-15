@@ -6,11 +6,13 @@ import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { PencilLine } from "lucide-react";
+import { ChevronRight, PencilLine } from "lucide-react";
+import { getCollapsedProjects, setCollapsedProjects } from "../collapsed";
 import { formatLong, formatRelative } from "../dates";
 import { focusFirstTodo, todoElements } from "../shortcuts";
 import type { Todo, TodoPatch } from "../types";
 import { DayNote } from "./DayNote";
+import { normalizeProject } from "./ProjectSuggestions";
 import { TodoItem } from "./TodoItem";
 
 type TodoPaneProps = {
@@ -77,6 +79,10 @@ function headingId(project: string) {
   return `project-${encodeURIComponent(project)}`;
 }
 
+function listId(project: string) {
+  return `project-todos-${encodeURIComponent(project)}`;
+}
+
 export function TodoPane({
   selected,
   today,
@@ -113,8 +119,20 @@ export function TodoPane({
     addInputRef.current?.focus();
   }, [canAdd, focusAddRequest]);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [collapsed, setCollapsed] = useState(getCollapsedProjects);
   const refocusId = useRef<string | null>(null);
   const groups = groupByProject(todos);
+
+  function setProjectCollapsed(project: string, shut: boolean) {
+    setCollapsed((current) => {
+      if (current.has(project) === shut) return current;
+      const next = new Set(current);
+      if (shut) next.add(project);
+      else next.delete(project);
+      setCollapsedProjects(next);
+      return next;
+    });
+  }
 
   // Moving a row can drop its focus, so a keyboard move puts it back.
   useLayoutEffect(() => {
@@ -170,6 +188,10 @@ export function TodoPane({
     if (patch.project !== undefined && focused?.dataset.todoId === id) {
       refocusId.current = id;
     }
+    // A todo moved into a collapsed project would vanish, so open the project to show it.
+    const project =
+      patch.project === undefined ? "" : normalizeProject(patch.project);
+    if (project) setProjectCollapsed(project, false);
     try {
       await onUpdate(id, patch);
     } catch (err) {
@@ -370,44 +392,68 @@ export function TodoPane({
         {todos.length === 0 ? (
           <p className="empty">Nothing scheduled.</p>
         ) : null}
-        {groups.map((group) => (
-          <div
-            key={group.project ? `project:${group.project}` : "untagged"}
-            className={
-              drag && group.todos.some((todo) => todo.id === drag.id)
-                ? "project-group is-reordering"
-                : "project-group"
-            }
-            role={group.project ? "group" : undefined}
-            aria-labelledby={
-              group.project ? headingId(group.project) : undefined
-            }
-          >
-            {group.project ? (
-              <h2
-                id={headingId(group.project)}
-                className="project-heading"
-              >
-                {group.project}
-              </h2>
-            ) : null}
-            {shownTodos(group).map((todo) => (
-              <TodoItem
-                key={todo.id}
-                todo={todo}
-                today={today}
-                recentProjects={recentProjects}
-                canReorder={group.todos.length > 1}
-                dragging={drag?.id === todo.id}
-                onDragStart={startDrag}
-                onShift={shift}
-                onUpdate={update}
-                onMove={(id, toDate) => leaving(id, () => onMove(id, toDate))}
-                onDelete={(id) => leaving(id, () => onDelete(id))}
-              />
-            ))}
-          </div>
-        ))}
+        {groups.map((group) => {
+          const project = group.project;
+          const shut = project !== null && collapsed.has(project);
+          return (
+            <div
+              key={project ? `project:${project}` : "untagged"}
+              id={project ? listId(project) : undefined}
+              className={[
+                "project-group",
+                drag && group.todos.some((todo) => todo.id === drag.id)
+                  ? "is-reordering"
+                  : "",
+                shut ? "is-collapsed" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              role={project ? "group" : undefined}
+              aria-labelledby={project ? headingId(project) : undefined}
+            >
+              {project ? (
+                <h2 className="project-heading">
+                  <button
+                    type="button"
+                    id={headingId(project)}
+                    className="project-toggle"
+                    aria-expanded={!shut}
+                    aria-controls={listId(project)}
+                    title={shut ? `Show ${project}` : `Hide ${project}`}
+                    onClick={() => setProjectCollapsed(project, !shut)}
+                  >
+                    <ChevronRight
+                      size={12}
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                    <span>{project}</span>
+                    {shut ? (
+                      <span className="project-count">
+                        {group.todos.length}
+                      </span>
+                    ) : null}
+                  </button>
+                </h2>
+              ) : null}
+              {shut ? null : shownTodos(group).map((todo) => (
+                <TodoItem
+                  key={todo.id}
+                  todo={todo}
+                  today={today}
+                  recentProjects={recentProjects}
+                  canReorder={group.todos.length > 1}
+                  dragging={drag?.id === todo.id}
+                  onDragStart={startDrag}
+                  onShift={shift}
+                  onUpdate={update}
+                  onMove={(id, toDate) => leaving(id, () => onMove(id, toDate))}
+                  onDelete={(id) => leaving(id, () => onDelete(id))}
+                />
+              ))}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
