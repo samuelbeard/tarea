@@ -802,6 +802,32 @@ button.update-line:hover {
   padding-left: 1.25em;
 }
 
+/* Task list items: the checkbox sits where the bullet would, so tasks and plain bullets line up. */
+.notes-view .task-list-item {
+  list-style: none;
+}
+
+.notes-view .task-list-item input[type="checkbox"] {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.35em 0 -1.3em;
+  vertical-align: -0.1em;
+  accent-color: var(--accent);
+}
+
+.notes-view .task-checkbox {
+  cursor: pointer;
+}
+
+.notes-view .task-list-item.is-checked {
+  color: var(--muted);
+}
+
+/* A ticked item's own text fades, but a list nested under it keeps its colour. */
+.notes-view .task-list-item.is-checked .task-list-item:not(.is-checked) {
+  color: var(--ink);
+}
+
 .notes-view h1,
 .notes-view h2,
 .notes-view h3,

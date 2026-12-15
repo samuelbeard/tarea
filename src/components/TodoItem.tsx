@@ -122,10 +122,29 @@ export function TodoItem({
     if (!todo.notesOpen) setEditingNotes(false);
   }, [todo.notesOpen]);
 
-  // An autosave reloads the todo, which mustn't overwrite what is still being typed.
+  /** Checkbox saves not yet finished; while any are, the notes shown run ahead of the saved ones. */
+  const pendingTasks = useRef(0);
+
+  // An autosave reloads the todo, which mustn't overwrite what is still being typed, nor a
+  // checkbox clicked since.
   useEffect(() => {
-    if (!editingNotes) setDraftNotes(todo.notes);
+    if (!editingNotes && pendingTasks.current === 0) setDraftNotes(todo.notes);
   }, [todo.notes, editingNotes]);
+
+  /** Checkbox saves run one after another, so quick clicks can't land out of order. */
+  const taskSaves = useRef<Promise<unknown>>(Promise.resolve());
+
+  /** Saves notes after a checkbox in them was clicked, showing the change straight away. */
+  function toggleTask(next: string) {
+    setDraftNotes(next);
+    pendingTasks.current += 1;
+    taskSaves.current = taskSaves.current
+      .then(() => onUpdate(todo.id, { notes: next }))
+      .catch(() => setDraftNotes(todo.notes))
+      .finally(() => {
+        pendingTasks.current -= 1;
+      });
+  }
 
   /** The notes as they were when editing began, so Escape can undo autosaves too. */
   const notesAtEdit = useRef(todo.notes);
@@ -742,7 +761,8 @@ export function TodoItem({
                     setEditingNotes(true);
                   }}
                 >
-                  <Markdown>{todo.notes}</Markdown>
+                  {/* The draft shows a clicked checkbox before its save comes back. */}
+                  <Markdown onChange={toggleTask}>{draftNotes}</Markdown>
                 </div>
                 {/* Clicking the notes edits them; this is the keyboard way in. */}
                 <button
