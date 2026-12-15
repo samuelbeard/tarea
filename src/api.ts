@@ -1,5 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DayTodos, PrepareToday, Todo, TodoPatch } from "./types";
+import type {
+  DayTodos,
+  PrepareToday,
+  Todo,
+  TodoPatch,
+  UpdateChange,
+} from "./types";
 
 export function errorMessage(error: unknown): string {
   if (typeof error === "string" && error.trim()) return error;
@@ -42,6 +48,32 @@ export function recentProjects(): Promise<string[]> {
 
 export function updateTodo(date: string, id: string, patch: TodoPatch): Promise<Todo> {
   return invoke("update_todo", { date, id, ...patch });
+}
+
+export function changeTodoUpdates(
+  date: string,
+  id: string,
+  change: UpdateChange,
+): Promise<Todo> {
+  switch (change.kind) {
+    case "add":
+      return invoke("add_todo_update", { date, id, text: change.text });
+    case "edit":
+      return invoke("edit_todo_update", {
+        date,
+        id,
+        index: change.index,
+        at: change.at,
+        text: change.text,
+      });
+    case "delete":
+      return invoke("delete_todo_update", {
+        date,
+        id,
+        index: change.index,
+        at: change.at,
+      });
+  }
 }
 
 export function saveNote(date: string, note: string): Promise<string> {

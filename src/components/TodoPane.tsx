@@ -10,7 +10,7 @@ import { ChevronRight, PencilLine } from "lucide-react";
 import { getCollapsedProjects, setCollapsedProjects } from "../collapsed";
 import { formatLong, formatRelative } from "../dates";
 import { focusFirstTodo, todoElements } from "../shortcuts";
-import type { Todo, TodoPatch } from "../types";
+import type { Todo, TodoPatch, UpdateChange } from "../types";
 import { DayNote } from "./DayNote";
 import { normalizeProject } from "./ProjectSuggestions";
 import { TodoItem } from "./TodoItem";
@@ -36,6 +36,7 @@ type TodoPaneProps = {
   onShowToday: () => void;
   onCreate: (title: string) => Promise<void>;
   onUpdate: (id: string, patch: TodoPatch) => Promise<void>;
+  onChangeUpdates: (id: string, change: UpdateChange) => Promise<void>;
   onMove: (id: string, toDate: string) => Promise<void>;
   /** Saves the day's order; `ids` lists every todo top to bottom. */
   onReorder: (ids: string[]) => Promise<void>;
@@ -103,6 +104,7 @@ export function TodoPane({
   onShowToday,
   onCreate,
   onUpdate,
+  onChangeUpdates,
   onMove,
   onReorder,
   onDelete,
@@ -457,6 +459,7 @@ export function TodoPane({
                   onDragStart={startDrag}
                   onShift={shift}
                   onUpdate={update}
+                  onChangeUpdates={onChangeUpdates}
                   onMove={(id, toDate) => leaving(id, () => onMove(id, toDate))}
                   onDelete={(id) => leaving(id, () => onDelete(id))}
                 />

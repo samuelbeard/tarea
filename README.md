@@ -34,6 +34,9 @@ priority: high       # left out when normal
 created: '2026-10-21'
 project: Errands     # optional
 notes_open: false    # whether the notes were left open; set to false on completion
+updates:             # optional progress updates, oldest first; the newest shows under the title
+- at: '2026-10-21T10:00:00+01:00'
+  text: Asked at the corner shop
 ---
 
 Oat, not dairy.

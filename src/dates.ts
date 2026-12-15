@@ -138,3 +138,23 @@ export function monthGrid(year: number, month: number): CalendarCell[] {
   }
   return cells;
 }
+
+/** When an update was written: "Today 10:02", "Yesterday 16:40", "10 Dec 10:00". Empty if unknown. */
+export function formatUpdateTime(at: string, today: string): string {
+  const date = new Date(at);
+  if (!at || Number.isNaN(date.getTime())) return "";
+  const time = date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const day = formatISO(date);
+  if (day === today) return `Today ${time}`;
+  if (day === addDays(today, -1)) return `Yesterday ${time}`;
+  const sameYear = date.getFullYear() === parseISO(today).getFullYear();
+  const label = date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: sameYear ? undefined : "numeric",
+  });
+  return `${label} ${time}`;
+}

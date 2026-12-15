@@ -20,6 +20,7 @@ import {
   saveNote,
   setLibrary,
   updateTodo,
+  changeTodoUpdates,
 } from "./api";
 import "./App.css";
 import { DaySidebar } from "./components/DaySidebar";
@@ -43,7 +44,7 @@ import {
   isTyping,
   singleKeyShortcutsEnabled,
 } from "./shortcuts";
-import type { Todo, TodoPatch } from "./types";
+import type { Todo, TodoPatch, UpdateChange } from "./types";
 
 function App() {
   const [library, setLibraryPath] = useState<string | null | undefined>(
@@ -398,6 +399,17 @@ function App() {
     }
   }
 
+  async function changeUpdates(id: string, change: UpdateChange) {
+    const day = selectedRef.current;
+    try {
+      await track(changeTodoUpdates(day, id, change));
+      await reload(day);
+    } catch (err) {
+      setError(errorMessage(err));
+      throw err;
+    }
+  }
+
   async function updateNote(next: string) {
     const day = selectedRef.current;
     try {
@@ -531,6 +543,7 @@ function App() {
           onShowToday={() => void selectDay(today)}
           onCreate={create}
           onUpdate={update}
+          onChangeUpdates={changeUpdates}
           onMove={move}
           onReorder={reorder}
           onDelete={remove}

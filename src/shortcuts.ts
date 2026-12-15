@@ -49,6 +49,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         joiner: "/",
       },
       { label: "Rename", combos: [["Return"]] },
+      { label: "Add update", combos: [["U"]] },
       { label: "Move to Trash…", combos: [["⌘", "⌫"]] },
       { label: "Deselect", combos: [["Esc"]] },
     ],
@@ -65,7 +66,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 
 const SINGLE_KEY_STORAGE_KEY = "tarea.singleKeyShortcuts";
 
-/** Whether letter and symbol shortcuts (N, T, ?) are on. They can clash with speech input. */
+/** Whether letter and symbol shortcuts (N, T, U, ?) are on. They can clash with speech input. */
 export function singleKeyShortcutsEnabled(): boolean {
   try {
     return localStorage.getItem(SINGLE_KEY_STORAGE_KEY) !== "off";

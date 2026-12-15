@@ -1,4 +1,4 @@
-import { ChevronRight, Folder, GripVertical } from "lucide-react";
+import { ChevronRight, Folder, GripVertical, Pencil, X } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -8,9 +8,17 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { todoElements } from "../shortcuts";
+import { formatUpdateTime } from "../dates";
+import { singleKeyShortcutsEnabled, todoElements } from "../shortcuts";
 import { STATUS_ORDER, STATUSES } from "../status";
-import type { Priority, Status, Todo, TodoPatch } from "../types";
+import type {
+  Priority,
+  Status,
+  Todo,
+  TodoPatch,
+  TodoUpdate,
+  UpdateChange,
+} from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Markdown } from "./Markdown";
 import { MoveDialog } from "./MoveDialog";
@@ -25,6 +33,11 @@ const PRIORITIES: { value: Priority; label: string }[] = [
 
 type MenuPoint = { x: number; y: number; kind: "actions" | "status" };
 
+/** Adding a new update, or rewriting the one at `index` (which must still be from `at`). */
+type UpdateEditor = { mode: "add" } | { mode: "edit"; index: number; at: string };
+
+type IndexedUpdate = { update: TodoUpdate; index: number };
+
 type TodoItemProps = {
   todo: Todo;
   today: string;
@@ -38,6 +51,7 @@ type TodoItemProps = {
   /** Moves the todo up (-1) or down (1) within its project. */
   onShift: (id: string, delta: number) => void;
   onUpdate: (id: string, patch: TodoPatch) => Promise<void>;
+  onChangeUpdates: (id: string, change: UpdateChange) => Promise<void>;
   onMove: (id: string, toDate: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 };
@@ -52,6 +66,7 @@ export function TodoItem({
   onDragStart,
   onShift,
   onUpdate,
+  onChangeUpdates,
   onMove,
   onDelete,
 }: TodoItemProps) {
@@ -71,6 +86,12 @@ export function TodoItem({
   const [menu, setMenu] = useState<MenuPoint | null>(null);
   const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [updateEditor, setUpdateEditor] = useState<UpdateEditor | null>(null);
+  const [draftUpdate, setDraftUpdate] = useState("");
+  const skipUpdate = useRef(false);
+  const [deletingUpdate, setDeletingUpdate] = useState<IndexedUpdate | null>(
+    null,
+  );
   const skipTitle = useRef(false);
   const selectTitleOnEdit = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -82,6 +103,12 @@ export function TodoItem({
   const status = STATUSES[todo.status];
   const StatusIcon = status.icon;
   const hasNotes = todo.notes.trim().length > 0;
+  const latestUpdate = todo.updates.length - 1;
+  // Closed, only the newest shows; open, the whole history, newest first.
+  const shownUpdates: IndexedUpdate[] = todo.updates
+    .map((update, index) => ({ update, index }))
+    .slice(notesOpen ? 0 : Math.max(0, latestUpdate))
+    .reverse();
 
   useEffect(() => {
     setDraftTitle(todo.title);
@@ -283,6 +310,40 @@ export function TodoItem({
     );
   }
 
+  function startAddingUpdate() {
+    setDraftUpdate("");
+    setUpdateEditor({ mode: "add" });
+  }
+
+  function startEditingUpdate({ update, index }: IndexedUpdate) {
+    setDraftUpdate(update.text);
+    setUpdateEditor({ mode: "edit", index, at: update.at });
+  }
+
+  /** Saves the update field on blur; Return and Escape blur it, Escape first setting the skip. */
+  function commitUpdate(value: string) {
+    const editor = updateEditor;
+    setUpdateEditor(null);
+    if (skipUpdate.current) {
+      skipUpdate.current = false;
+      return;
+    }
+    const text = value.trim();
+    if (!editor || !text) return;
+    if (editor.mode === "add") {
+      void onChangeUpdates(todo.id, { kind: "add", text }).catch(
+        () => undefined,
+      );
+    } else if (text !== todo.updates[editor.index]?.text) {
+      void onChangeUpdates(todo.id, {
+        kind: "edit",
+        index: editor.index,
+        at: editor.at,
+        text,
+      }).catch(() => undefined);
+    }
+  }
+
   /** The left-click action: each status either completes or reopens the todo. */
   function advanceStatus() {
     void onUpdate(todo.id, {
@@ -327,6 +388,9 @@ export function TodoItem({
     } else if (key === "Escape") {
       event.preventDefault();
       event.currentTarget.blur();
+    } else if (key.toLowerCase() === "u" && singleKeyShortcutsEnabled()) {
+      event.preventDefault();
+      startAddingUpdate();
     }
   }
 
@@ -347,6 +411,35 @@ export function TodoItem({
       // The pane shows the error.
     }
   }
+
+  const updateField = (
+    <input
+      className="title-input update-input"
+      type="text"
+      value={draftUpdate}
+      placeholder="What's the latest?"
+      aria-label={
+        updateEditor?.mode === "edit"
+          ? `Edit update for ${todo.title}`
+          : `New update for ${todo.title}`
+      }
+      autoFocus
+      onChange={(event) => setDraftUpdate(event.currentTarget.value)}
+      onBlur={(event) => commitUpdate(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+          articleRef.current?.focus();
+        }
+        if (event.key === "Escape") {
+          skipUpdate.current = true;
+          event.currentTarget.blur();
+          articleRef.current?.focus();
+        }
+      }}
+    />
+  );
 
   const className = [
     "todo",
@@ -492,6 +585,77 @@ export function TodoItem({
                 {todo.title}
               </button>
             )}
+            {updateEditor || shownUpdates.length > 0 ? (
+              <div className={notesOpen ? "updates is-history" : "updates"}>
+                {updateEditor?.mode === "add" ? updateField : null}
+                {shownUpdates.map((item) => {
+                  const { update, index } = item;
+                  if (
+                    updateEditor?.mode === "edit" &&
+                    updateEditor.index === index
+                  ) {
+                    return <div key={`${index}-${update.at}`}>{updateField}</div>;
+                  }
+                  const time = formatUpdateTime(update.at, today);
+                  const content = (
+                    <>
+                      <span className="update-text">{update.text}</span>
+                      {time ? (
+                        <span className="update-time"> · {time}</span>
+                      ) : null}
+                    </>
+                  );
+                  return (
+                    <div
+                      key={`${index}-${update.at}`}
+                      className="update"
+                    >
+                      {index === latestUpdate ? (
+                        <button
+                          type="button"
+                          className="update-line"
+                          title={`${update.text}\nClick to add an update`}
+                          aria-label={`Latest update: ${update.text}${time ? `, ${time}` : ""}. Add an update`}
+                          onClick={startAddingUpdate}
+                        >
+                          {content}
+                        </button>
+                      ) : (
+                        <p className="update-line">{content}</p>
+                      )}
+                      {notesOpen ? (
+                        <span className="update-actions">
+                          {index === latestUpdate ? (
+                            <button
+                              type="button"
+                              aria-label={`Edit update: ${update.text}`}
+                              title="Edit"
+                              onClick={() => startEditingUpdate(item)}
+                            >
+                              <Pencil
+                                size={12}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            aria-label={`Delete update: ${update.text}`}
+                            title="Delete"
+                            onClick={() => setDeletingUpdate(item)}
+                          >
+                            <X
+                              size={12}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {editingProject
               ? createPortal(
@@ -731,6 +895,16 @@ export function TodoItem({
                   type="button"
                   className="menu-item"
                   onClick={() => {
+                    closeMenu(false);
+                    startAddingUpdate();
+                  }}
+                >
+                  Add update…
+                </button>
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
                     closeMenu(true);
                     setMoving(true);
                   }}
@@ -760,6 +934,26 @@ export function TodoItem({
           onMove={onMove}
           onClose={() => setMoving(false)}
         />
+      ) : null}
+      {deletingUpdate ? (
+        <ConfirmDialog
+          title="Delete this update?"
+          confirmLabel="Delete"
+          danger
+          onConfirm={() =>
+            onChangeUpdates(todo.id, {
+              kind: "delete",
+              index: deletingUpdate.index,
+              at: deletingUpdate.update.at,
+            })
+          }
+          onClose={() => setDeletingUpdate(null)}
+        >
+          <p>
+            <strong>{deletingUpdate.update.text}</strong> will be removed from
+            this todo's history.
+          </p>
+        </ConfirmDialog>
       ) : null}
       {confirmingDelete ? (
         <ConfirmDialog

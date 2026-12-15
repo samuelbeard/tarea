@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDate};
+use chrono::{Local, NaiveDate, SecondsFormat};
 use serde::{Deserialize, Serialize};
 use serde_yaml::{Mapping, Value};
 use std::collections::HashSet;
@@ -54,6 +54,8 @@ pub struct Todo {
     pub notes: String,
     /// Whether the notes were left open. None for todos saved before this was remembered.
     pub notes_open: Option<bool>,
+    /// Short progress updates, oldest first. The newest shows under the title.
+    pub updates: Vec<Update>,
     pub filename: String,
     pub day: String,
     /// Position within the day, set once the day has been reordered. Unordered todos follow,
@@ -65,7 +67,15 @@ pub struct Todo {
     pub extra: Mapping,
 }
 
-const KNOWN_KEYS: [&str; 8] = [
+/// One progress update on a todo: what was true, and when it was written.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Update {
+    /// When it was added, as RFC 3339 local time with its offset.
+    pub at: String,
+    pub text: String,
+}
+
+const KNOWN_KEYS: [&str; 9] = [
     "id",
     "title",
     "status",
@@ -74,6 +84,7 @@ const KNOWN_KEYS: [&str; 8] = [
     "project",
     "order",
     "notes_open",
+    "updates",
 ];
 
 /// The day's own notes, kept beside its todos. It is plain markdown with no frontmatter.
@@ -106,6 +117,31 @@ struct Frontmatter {
         deserialize_with = "lenient_bool"
     )]
     notes_open: Option<bool>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient_updates"
+    )]
+    updates: Vec<Update>,
+}
+
+/// Reads `updates`, skipping hand-edited entries that have no text.
+fn lenient_updates<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<Update>, D::Error> {
+    let Value::Sequence(items) = Value::deserialize(de)? else {
+        return Ok(Vec::new());
+    };
+    Ok(items
+        .iter()
+        .filter_map(|item| {
+            let text = clean_update(item.get("text")?.as_str()?).ok()?;
+            let at = item
+                .get("at")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            Some(Update { at, text })
+        })
+        .collect())
 }
 
 /// Reads `order` without failing the whole file when it has been hand-edited into nonsense.
@@ -182,6 +218,15 @@ fn clean_title(title: &str) -> Result<String, String> {
     } else {
         Ok(title)
     }
+}
+
+/// An update is one line: surrounding space is trimmed and line breaks become spaces.
+fn clean_update(text: &str) -> Result<String, String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        return Err("An update needs some text.".into());
+    }
+    Ok(text)
 }
 
 fn clean_project(project: &str) -> Option<String> {
@@ -352,6 +397,7 @@ fn read_todo(path: &Path, day: &str) -> Result<Todo, String> {
         order: meta.order,
         notes,
         notes_open: meta.notes_open,
+        updates: meta.updates,
         filename: path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -375,6 +421,7 @@ fn write_todo(path: &Path, todo: &Todo) -> Result<(), String> {
         project: todo.project.clone(),
         order: todo.order,
         notes_open: todo.notes_open,
+        updates: todo.updates.clone(),
     };
     let raw = render(&meta, &todo.extra, &todo.notes)?;
     write_atomic(path, &raw)
@@ -595,6 +642,7 @@ fn add_todo(
         project: project.and_then(clean_project),
         notes: String::new(),
         notes_open: None,
+        updates: Vec::new(),
         filename,
         day: day.to_string(),
         order: None,
@@ -637,6 +685,47 @@ fn edit_todo(library: &Path, day: &str, id: &str, patch: TodoPatch) -> Result<To
         todo.filename = filename;
     }
     Ok(todo)
+}
+
+/// Adds an update stamped `at` after the todo's existing ones.
+fn add_update(library: &Path, day: &str, id: &str, text: &str, at: &str) -> Result<Todo, String> {
+    let dir = day_dir(library, day)?;
+    let mut todo = find_todo(library, day, id)?;
+    todo.updates.push(Update {
+        at: at.to_string(),
+        text: clean_update(text)?,
+    });
+    write_todo(&dir.join(&todo.filename), &todo)?;
+    Ok(todo)
+}
+
+/// Rewrites or removes the update at `index`. `at` must still match it, so a file edited
+/// elsewhere since the list was shown never has the wrong update changed.
+fn change_update(
+    library: &Path,
+    day: &str,
+    id: &str,
+    index: usize,
+    at: &str,
+    text: Option<&str>,
+) -> Result<Todo, String> {
+    let dir = day_dir(library, day)?;
+    let mut todo = find_todo(library, day, id)?;
+    if todo.updates.get(index).map(|update| update.at.as_str()) != Some(at) {
+        return Err("That update has changed since it was shown. Try again.".into());
+    }
+    match text {
+        Some(text) => todo.updates[index].text = clean_update(text)?,
+        None => {
+            todo.updates.remove(index);
+        }
+    }
+    write_todo(&dir.join(&todo.filename), &todo)?;
+    Ok(todo)
+}
+
+fn now_stamp() -> String {
+    Local::now().to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
 fn shift_todo(
@@ -861,6 +950,45 @@ pub fn update_todo(
                 notes_open,
             },
         )
+    })
+}
+
+#[tauri::command(async)]
+pub fn add_todo_update(
+    app: tauri::AppHandle,
+    date: String,
+    id: String,
+    text: String,
+) -> Result<Todo, String> {
+    crate::library::with_library(&app, |library| {
+        add_update(library, &date, &id, &text, &now_stamp())
+    })
+}
+
+#[tauri::command(async)]
+pub fn edit_todo_update(
+    app: tauri::AppHandle,
+    date: String,
+    id: String,
+    index: usize,
+    at: String,
+    text: String,
+) -> Result<Todo, String> {
+    crate::library::with_library(&app, |library| {
+        change_update(library, &date, &id, index, &at, Some(&text))
+    })
+}
+
+#[tauri::command(async)]
+pub fn delete_todo_update(
+    app: tauri::AppHandle,
+    date: String,
+    id: String,
+    index: usize,
+    at: String,
+) -> Result<Todo, String> {
+    crate::library::with_library(&app, |library| {
+        change_update(library, &date, &id, index, &at, None)
     })
 }
 
@@ -1677,6 +1805,152 @@ mod tests {
         write_note(library.path(), "2026-10-05", "   ").unwrap();
         assert!(!dir.exists());
         assert_eq!(list_day_names(library.path()).unwrap(), vec!["2026-10-06"]);
+    }
+
+    #[test]
+    fn updates_keep_their_history_and_change_only_when_still_current() {
+        let library = TempDir::new("updates");
+        let today = day(2026, 12, 10);
+        let date = iso(today);
+        let todo = add_todo(library.path(), &date, "Breach playbook", None, today).unwrap();
+        let path = library.path().join(&date).join(&todo.filename);
+        assert!(!fs::read_to_string(&path).unwrap().contains("updates"));
+
+        let first_at = "2026-12-10T10:00:00+00:00";
+        let second_at = "2026-12-11T11:00:00+00:00";
+        add_update(
+            library.path(),
+            &date,
+            &todo.id,
+            "  Started\n building ",
+            first_at,
+        )
+        .unwrap();
+        add_update(
+            library.path(),
+            &date,
+            &todo.id,
+            "Fully written, sent for review",
+            second_at,
+        )
+        .unwrap();
+        assert!(add_update(library.path(), &date, &todo.id, " \n ", second_at).is_err());
+
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("updates:"));
+        let loaded = read_day(library.path(), &date).unwrap();
+        assert_eq!(
+            loaded[0].updates,
+            vec![
+                Update {
+                    at: first_at.into(),
+                    text: "Started building".into()
+                },
+                Update {
+                    at: second_at.into(),
+                    text: "Fully written, sent for review".into()
+                },
+            ]
+        );
+
+        // A stale index or time changes nothing.
+        assert!(change_update(library.path(), &date, &todo.id, 0, second_at, None).is_err());
+        assert!(change_update(library.path(), &date, &todo.id, 5, second_at, None).is_err());
+
+        let edited = change_update(
+            library.path(),
+            &date,
+            &todo.id,
+            1,
+            second_at,
+            Some("Sent for review"),
+        )
+        .unwrap();
+        assert_eq!(edited.updates[1].text, "Sent for review");
+        assert_eq!(edited.updates[1].at, second_at);
+
+        let removed = change_update(library.path(), &date, &todo.id, 0, first_at, None).unwrap();
+        assert_eq!(removed.updates.len(), 1);
+        assert_eq!(
+            read_day(library.path(), &date).unwrap()[0].updates,
+            removed.updates
+        );
+
+        change_update(library.path(), &date, &todo.id, 0, second_at, None).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("updates"));
+    }
+
+    #[test]
+    fn updates_travel_with_a_todo_and_survive_other_edits() {
+        let library = TempDir::new("updates-travel");
+        let yesterday = day(2026, 12, 9);
+        let today = day(2026, 12, 10);
+        let todo = add_todo(library.path(), &iso(yesterday), "Carry me", None, yesterday).unwrap();
+        add_update(
+            library.path(),
+            &iso(yesterday),
+            &todo.id,
+            "Halfway",
+            "2026-12-09T16:30:00+00:00",
+        )
+        .unwrap();
+        edit_todo(
+            library.path(),
+            &iso(yesterday),
+            &todo.id,
+            TodoPatch {
+                title: Some("Carry me further".into()),
+                notes: Some("Some notes".into()),
+                status: Some(Status::InProgress),
+                priority: None,
+                project: None,
+                notes_open: None,
+            },
+        )
+        .unwrap();
+
+        let (moved, problems) = roll_forward(library.path(), today).unwrap();
+        assert_eq!(moved, 1);
+        assert!(problems.is_empty());
+        let loaded = read_day(library.path(), &iso(today)).unwrap();
+        assert_eq!(loaded[0].updates.len(), 1);
+        assert_eq!(loaded[0].updates[0].text, "Halfway");
+        assert_eq!(loaded[0].notes, "Some notes");
+    }
+
+    #[test]
+    fn hand_edited_updates_without_text_are_skipped() {
+        let library = TempDir::new("updates-lenient");
+        let dir = library.path().join("2026-12-10");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("odd.md"),
+            "---\nid: odd\ntitle: Odd\nstatus: incomplete\ncreated: '2026-12-10'\nupdates:\n- at: 2026-12-10T09:00:00+00:00\n  text: Kept\n- at: 2026-12-10T10:00:00+00:00\n- just a string\n- text: No time\n---\n",
+        )
+        .unwrap();
+        let loaded = read_day(library.path(), "2026-12-10").unwrap();
+        assert_eq!(
+            loaded[0].updates,
+            vec![
+                Update {
+                    at: "2026-12-10T09:00:00+00:00".into(),
+                    text: "Kept".into()
+                },
+                Update {
+                    at: String::new(),
+                    text: "No time".into()
+                },
+            ]
+        );
+
+        fs::write(
+            dir.join("odd.md"),
+            "---\nid: odd\ntitle: Odd\nstatus: incomplete\ncreated: '2026-12-10'\nupdates: nonsense\n---\n",
+        )
+        .unwrap();
+        assert!(read_day(library.path(), "2026-12-10").unwrap()[0]
+            .updates
+            .is_empty());
     }
 
     #[test]

@@ -650,6 +650,108 @@ textarea,
   width: 100%;
 }
 
+/* Progress updates under the title. Nothing is drawn for a todo without any. */
+.updates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: -1px;
+}
+
+.update {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.update-line {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Long text is cut short so the time always shows. */
+.update-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The whole history wraps so each update can be read in full. */
+.updates.is-history .update-line {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.updates.is-history .update + .update .update-line {
+  opacity: 0.8;
+}
+
+button.update-line:hover {
+  color: var(--ink);
+}
+
+.update-time {
+  flex: none;
+  white-space: pre;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-actions {
+  display: flex;
+  flex: none;
+}
+
+.update-actions button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.update:hover .update-actions button,
+.update-actions button:focus-visible {
+  opacity: 1;
+}
+
+.update-actions button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.update-input.title-input {
+  margin: 2px 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  font-size: 0.85rem;
+}
+
+.todo.is-complete .updates,
+.todo.is-cancelled .updates {
+  opacity: 0.7;
+}
+
 .meta {
   margin: 2px 0 0;
   color: var(--muted);

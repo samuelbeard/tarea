@@ -191,7 +191,7 @@ export function SettingsDialog({
                   setSingleKeyShortcutsEnabled(enabled);
                 }}
               />
-              Single-key shortcuts (N, T, ?)
+              Single-key shortcuts (N, T, U, ?)
             </label>
             <p className="settings-help">
               Turn these off if they get in the way of speech input or other

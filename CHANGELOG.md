@@ -4,6 +4,10 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Todos can have updates: short, dated progress notes such as "Sent for review". The newest shows in small text under the title, even when the notes are closed, and todos without updates look just as before. Add one by clicking the update line, choosing Add update… from the menu, or pressing U on a selected todo. Opening the notes shows every earlier update, newest first, where the newest can be edited and any can be deleted. Updates are kept in a new `updates` frontmatter key and stay with the todo when it carries forward or moves to another day.
+
 ## [1.2.0] - 2026-12-15
 
 ### Added
