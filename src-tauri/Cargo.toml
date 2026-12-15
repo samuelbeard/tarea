@@ -1,6 +1,6 @@
 [package]
 name = "tarea"
-version = "0.1.1"
+version = "1.2.0"
 description = "A day to day task manager"
 authors = ["Samuel Beard"]
 edition = "2021"
