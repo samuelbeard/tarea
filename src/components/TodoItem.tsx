@@ -8,12 +8,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { addDays } from "../dates";
 import { todoElements } from "../shortcuts";
 import { STATUS_ORDER, STATUSES } from "../status";
 import type { Priority, Status, Todo, TodoPatch } from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Markdown } from "./Markdown";
+import { MoveDialog } from "./MoveDialog";
 import { normalizeProject, ProjectSuggestions } from "./ProjectSuggestions";
 
 /** "status" is the status-only menu opened from the status box. */
@@ -29,6 +29,8 @@ type TodoItemProps = {
   todo: Todo;
   today: string;
   recentProjects: string[];
+  /** Days that already have todos, shown in the move calendar. */
+  busyDays: string[];
   /** False when the todo is alone in its project, so there is nowhere to move it. */
   canReorder: boolean;
   dragging: boolean;
@@ -44,6 +46,7 @@ export function TodoItem({
   todo,
   today,
   recentProjects,
+  busyDays,
   canReorder,
   dragging,
   onDragStart,
@@ -66,7 +69,7 @@ export function TodoItem({
   const skipProject = useRef(false);
   const projectBusy = useRef(false);
   const [menu, setMenu] = useState<MenuPoint | null>(null);
-  const [moveDate, setMoveDate] = useState("");
+  const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const skipTitle = useRef(false);
   const selectTitleOnEdit = useRef(false);
@@ -76,10 +79,8 @@ export function TodoItem({
   const articleRef = useRef<HTMLElement>(null);
   const projectButtonRef = useRef<HTMLButtonElement>(null);
   const projectEditorRef = useRef<HTMLDivElement>(null);
-  const tomorrow = addDays(today, 1);
   const status = STATUSES[todo.status];
   const StatusIcon = status.icon;
-  const canMove = moveDate > today && moveDate !== todo.day;
   const hasNotes = todo.notes.trim().length > 0;
 
   useEffect(() => {
@@ -184,7 +185,6 @@ export function TodoItem({
     kind: MenuPoint["kind"] = "actions",
   ) {
     menuOpener.current = opener;
-    setMoveDate("");
     setMenu({ x, y, kind });
   }
 
@@ -343,16 +343,6 @@ export function TodoItem({
     closeMenu(true);
     try {
       await onUpdate(todo.id, { priority });
-    } catch {
-      // The pane shows the error.
-    }
-  }
-
-  async function submitMove() {
-    if (!canMove) return;
-    try {
-      await onMove(todo.id, moveDate);
-      closeMenu(false);
     } catch {
       // The pane shows the error.
     }
@@ -671,7 +661,7 @@ export function TodoItem({
             }
           }}
           onBlur={(event) => {
-            // Close when focus moves elsewhere in the app, but not for the date picker.
+            // Close when focus moves elsewhere in the app.
             const next = event.relatedTarget as Node | null;
             if (next && !event.currentTarget.contains(next)) setMenu(null);
           }}
@@ -736,30 +726,17 @@ export function TodoItem({
                   </button>
                 ))}
               </div>
-              <form
-                className="move-row"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submitMove();
-                }}
-              >
-                <label>
-                  Move to
-                  <input
-                    type="date"
-                    min={tomorrow}
-                    value={moveDate}
-                    onChange={(event) => setMoveDate(event.currentTarget.value)}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={!canMove}
-                >
-                  Move
-                </button>
-              </form>
               <div className="menu-section">
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    closeMenu(true);
+                    setMoving(true);
+                  }}
+                >
+                  Move to another day…
+                </button>
                 <button
                   type="button"
                   className="menu-item menu-danger"
@@ -774,6 +751,15 @@ export function TodoItem({
             </>
           )}
         </div>
+      ) : null}
+      {moving ? (
+        <MoveDialog
+          todo={todo}
+          today={today}
+          busyDays={busyDays}
+          onMove={onMove}
+          onClose={() => setMoving(false)}
+        />
       ) : null}
       {confirmingDelete ? (
         <ConfirmDialog

@@ -13,6 +13,7 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 - Completing a todo closes its notes.
 - Moving a todo into a collapsed project opens that project so the todo stays in view.
+- Moving a todo to another day now opens a larger calendar instead of a small date field. It has quick picks for tomorrow, next week and in a week, and days that already have todos are marked. Clicking a day moves the todo straight away.
 
 ## [0.1.1] - 2026-12-08
 

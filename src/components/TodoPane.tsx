@@ -21,6 +21,8 @@ type TodoPaneProps = {
   todos: Todo[];
   note: string;
   recentProjects: string[];
+  /** Days that have todos, for the move calendar. */
+  days: string[];
   error: string | null;
   onDismissError: () => void;
   /** How many unfinished todos were last carried forward to today; 0 hides the notice. */
@@ -89,6 +91,7 @@ export function TodoPane({
   todos,
   note,
   recentProjects,
+  days,
   error,
   onDismissError,
   carried,
@@ -442,6 +445,7 @@ export function TodoPane({
                   todo={todo}
                   today={today}
                   recentProjects={recentProjects}
+                  busyDays={days}
                   canReorder={group.todos.length > 1}
                   dragging={drag?.id === todo.id}
                   onDragStart={startDrag}

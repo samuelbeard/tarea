@@ -519,6 +519,7 @@ function App() {
           todos={todos}
           note={note}
           recentProjects={projects}
+          days={days}
           error={error}
           onDismissError={() => setError(null)}
           carried={carried}
