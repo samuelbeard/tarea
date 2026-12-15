@@ -6,7 +6,7 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 ### Added
 
-- Project groups can be collapsed from their heading, which then shows how many todos the group holds. Collapsed projects are remembered by name, so they stay collapsed on every day.
+- Project groups can be collapsed from their heading, which then shows how many of its todos are complete out of the total, such as 3/6. Collapsed projects are remembered by name, so they stay collapsed on every day.
 - A todo remembers whether its notes were left open or closed, in a new `notes_open` frontmatter key, so it looks the same when you come back to its day.
 
 ### Changed

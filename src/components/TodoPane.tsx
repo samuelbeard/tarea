@@ -398,6 +398,9 @@ export function TodoPane({
         {groups.map((group) => {
           const project = group.project;
           const shut = project !== null && collapsed.has(project);
+          const done = group.todos.filter(
+            (todo) => todo.status === "complete",
+          ).length;
           return (
             <div
               key={project ? `project:${project}` : "untagged"}
@@ -432,8 +435,11 @@ export function TodoPane({
                     />
                     <span>{project}</span>
                     {shut ? (
-                      <span className="project-count">
-                        {group.todos.length}
+                      <span
+                        className="project-count"
+                        aria-label={`${done} of ${group.todos.length} complete`}
+                      >
+                        {done}/{group.todos.length}
                       </span>
                     ) : null}
                   </button>
