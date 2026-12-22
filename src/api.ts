@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  CarryForward,
   DaySummary,
   DayTodos,
   PrepareToday,
@@ -24,6 +25,19 @@ export function setLibrary(parentPath: string): Promise<string> {
 
 export function prepareToday(): Promise<PrepareToday> {
   return invoke("prepare_today");
+}
+
+/** Carries unfinished todos to today whatever the setting. */
+export function carryForwardNow(): Promise<PrepareToday> {
+  return invoke("carry_forward_now");
+}
+
+export function getCarryForward(): Promise<CarryForward> {
+  return invoke("get_carry_forward");
+}
+
+export function setCarryForward(mode: CarryForward): Promise<void> {
+  return invoke("set_carry_forward", { mode });
 }
 
 export function listDays(): Promise<DaySummary[]> {

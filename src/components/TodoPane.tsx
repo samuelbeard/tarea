@@ -29,6 +29,10 @@ type TodoPaneProps = {
   /** How many unfinished todos were last carried forward to today; 0 hides the notice. */
   carried: number;
   onDismissCarried: () => void;
+  /** How many unfinished todos on past days to ask about; 0 hides the question. */
+  waiting: number;
+  onCarryForward: () => void;
+  onDismissWaiting: () => void;
   /** About a new release or a check for one; null hides the notice. */
   updateNotice: string | null;
   canInstallUpdate: boolean;
@@ -98,6 +102,9 @@ export function TodoPane({
   onDismissError,
   carried,
   onDismissCarried,
+  waiting,
+  onCarryForward,
+  onDismissWaiting,
   updateNotice,
   canInstallUpdate,
   onInstallUpdate,
@@ -336,6 +343,33 @@ export function TodoPane({
               onClick={onDismissCarried}
             >
               Dismiss
+            </button>
+          </span>
+        </p>
+      ) : null}
+      {waiting > 0 ? (
+        <p
+          className="notice"
+          role="status"
+        >
+          <span>
+            {waiting} unfinished {waiting === 1 ? "todo" : "todos"} from past
+            days.
+          </span>
+          <span className="notice-actions">
+            <button
+              type="button"
+              className="text-button"
+              onClick={onCarryForward}
+            >
+              Move to today
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={onDismissWaiting}
+            >
+              Not now
             </button>
           </span>
         </p>

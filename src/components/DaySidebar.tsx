@@ -14,6 +14,7 @@ import {
   weekdayLabels,
   type MonthCursor,
 } from "../dates";
+import { useWeekStart } from "../preferences";
 import type { DaySummary } from "../types";
 
 type DaySidebarProps = {
@@ -39,8 +40,9 @@ export function DaySidebar({
     () => new Map(days.map((day) => [day.date, day])),
     [days],
   );
-  const cells = monthGrid(cursor.year, cursor.month);
-  const labels = weekdayLabels();
+  const weekStart = useWeekStart();
+  const cells = monthGrid(cursor.year, cursor.month, weekStart);
+  const labels = weekdayLabels(weekStart);
   const weeks = Array.from({ length: cells.length / 7 }, (_, row) =>
     cells.slice(row * 7, row * 7 + 7),
   );

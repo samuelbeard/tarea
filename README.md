@@ -4,7 +4,7 @@ A day-to-day todo app for the Mac. Each day gets its own list, unfinished todos 
 
 ## What it does
 
-- **A list for every day.** Todos you didn't finish move to today when you open Tarea, so nothing gets lost.
+- **A list for every day.** Todos you didn't finish move to today when you open Tarea, so nothing gets lost. If you'd rather, it can ask first or leave them where they are.
 - **Statuses and priorities.** Mark todos in progress, blocked, complete or cancelled, and flag them high or low priority.
 - **Projects.** Group todos by project, and collapse a project to see how many of its todos are done.
 - **Notes.** Every todo has markdown notes, with checkboxes you can tick for simple subtasks. Each day has its own note too.
@@ -29,7 +29,7 @@ Tarea isn't notarized by Apple yet, so macOS asks you to confirm the first time 
 
 ## Updates
 
-Tarea checks for a new version each time it starts, and whenever you choose **Tarea → Check for Updates…**. Accept the update and Tarea restarts on the new version. See [CHANGELOG.md](CHANGELOG.md) for what changed in each one.
+Tarea checks for a new version each time it starts, unless you turn that off in Settings, and whenever you choose **Tarea → Check for Updates…**. Accept the update and Tarea restarts on the new version. See [CHANGELOG.md](CHANGELOG.md) for what changed in each one.
 
 ## Your data
 
@@ -69,15 +69,15 @@ updates:             # the todo's history, oldest first
 Oat, not dairy.
 ```
 
-Unfinished todos (incomplete, in progress or blocked) from past days move to today when Tarea starts or the date changes. Deleting a todo moves its file to the Trash, so you can get it back. Tarea keeps any fields it doesn't know about when it saves, and picks up changes made in other apps when you switch back to it.
+Unfinished todos (incomplete, in progress or blocked) from past days move to today when Tarea starts or the date changes, unless you choose otherwise in Settings. Deleting a todo moves its file to the Trash, so you can get it back. Tarea keeps any fields it doesn't know about when it saves, and picks up changes made in other apps when you switch back to it.
 
 ## Privacy
 
-Your todos stay in your folder. Tarea has no account, collects no analytics, and sends nothing anywhere. The only thing it connects to is GitHub, to check for updates.
+Your todos stay in your folder. Tarea has no account, collects no analytics, and sends nothing anywhere. The only thing it connects to is GitHub, to check for updates, and you can turn the automatic check off in Settings.
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/samuelbeard/tarea/issues/new) saying what you did, what you expected, and what happened. If a todo looks wrong, attach its file (it's plain text). Tarea's own setting, the folder you chose, is in `~/Library/Application Support/xyz.samuelbeard.tarea/settings.json`.
+[Open an issue](https://github.com/samuelbeard/tarea/issues/new) saying what you did, what you expected, and what happened. If a todo looks wrong, attach its file (it's plain text). The folder you chose and what Tarea does with unfinished todos are saved in `~/Library/Application Support/xyz.samuelbeard.tarea/settings.json`.
 
 ## License
 

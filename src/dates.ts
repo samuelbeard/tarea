@@ -1,3 +1,5 @@
+import type { WeekStart } from "./preferences";
+
 export type MonthCursor = {
   year: number;
   month: number;
@@ -110,22 +112,26 @@ export function formatMonth(year: number, month: number): string {
 }
 
 const WEEKDAYS = [
+  "Sunday",
   "Monday",
   "Tuesday",
   "Wednesday",
   "Thursday",
   "Friday",
   "Saturday",
-  "Sunday",
 ];
 
-export function weekdayLabels(): string[] {
-  return WEEKDAYS;
+export function weekdayLabels(weekStart: WeekStart): string[] {
+  return [...WEEKDAYS.slice(weekStart), ...WEEKDAYS.slice(0, weekStart)];
 }
 
-export function monthGrid(year: number, month: number): CalendarCell[] {
+export function monthGrid(
+  year: number,
+  month: number,
+  weekStart: WeekStart,
+): CalendarCell[] {
   const first = new Date(year, month - 1, 1);
-  const lead = (first.getDay() + 6) % 7;
+  const lead = (first.getDay() - weekStart + 7) % 7;
   const start = new Date(year, month - 1, 1 - lead);
   const cells: CalendarCell[] = [];
   for (let index = 0; index < 42; index += 1) {

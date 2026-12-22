@@ -18,6 +18,7 @@ import {
   weekdayLabels,
   type MonthCursor,
 } from "../dates";
+import { useWeekStart } from "../preferences";
 import type { Todo } from "../types";
 import { Modal } from "./Modal";
 
@@ -34,9 +35,13 @@ type MoveDialogProps = {
 function quickPicks(today: string, current: string) {
   const weekday = (parseISO(today).getDay() + 6) % 7; // Monday is 0.
   const picks = [
+    // Only a todo left on a past day can come to today. There's room for three picks.
+    ...(current < today ? [{ label: "Today", iso: today }] : []),
     { label: "Tomorrow", iso: addDays(today, 1) },
     { label: "Next week", iso: addDays(today, 7 - weekday) },
-    { label: "In a week", iso: addDays(today, 7) },
+    ...(current < today
+      ? []
+      : [{ label: "In a week", iso: addDays(today, 7) }]),
   ];
   return picks.filter(
     (pick, index) =>
@@ -45,7 +50,7 @@ function quickPicks(today: string, current: string) {
   );
 }
 
-/** Picks a future day for a todo. Choosing a day moves it straight away. */
+/** Picks a future day for a todo, or today for one left on a past day. Choosing a day moves it straight away. */
 export function MoveDialog({
   todo,
   today,
@@ -53,8 +58,9 @@ export function MoveDialog({
   onMove,
   onClose,
 }: MoveDialogProps) {
-  const tomorrow = addDays(today, 1);
-  const start = todo.day > today ? todo.day : tomorrow;
+  const weekStart = useWeekStart();
+  const earliest = todo.day < today ? today : addDays(today, 1);
+  const start = todo.day > today ? todo.day : earliest;
   const [cursor, setCursor] = useState<MonthCursor>(() =>
     cursorFromISO(start),
   );
@@ -66,7 +72,7 @@ export function MoveDialog({
   const initialFocus = useRef<HTMLButtonElement>(null);
   const focusPending = useRef(false);
   const marked = useMemo(() => new Set(busyDays), [busyDays]);
-  const cells = monthGrid(cursor.year, cursor.month);
+  const cells = monthGrid(cursor.year, cursor.month, weekStart);
   const weeks = Array.from({ length: cells.length / 7 }, (_, row) =>
     cells.slice(row * 7, row * 7 + 7),
   );
@@ -75,10 +81,10 @@ export function MoveDialog({
   // Nothing before this month can be chosen, so there's no going back to it.
   const canGoBack =
     cursor.year * 12 + cursor.month >
-    cursorFromISO(tomorrow).year * 12 + cursorFromISO(tomorrow).month;
+    cursorFromISO(earliest).year * 12 + cursorFromISO(earliest).month;
 
   function allowed(iso: string) {
-    return iso > today && iso !== todo.day;
+    return iso >= earliest && iso !== todo.day;
   }
 
   // Arrow keys move focus between days; once the day renders, focus follows it.
@@ -121,7 +127,7 @@ export function MoveDialog({
     if (step === undefined) return;
     event.preventDefault();
     let next = addDays(from, step);
-    if (next <= today) return;
+    if (next < earliest) return;
     // Step over the todo's own day rather than stopping on it.
     if (next === todo.day) next = addDays(next, Math.sign(step));
     setFocused(next);
@@ -197,7 +203,7 @@ export function MoveDialog({
             className="move-grid-row"
             role="row"
           >
-            {weekdayLabels().map((label) => (
+            {weekdayLabels(weekStart).map((label) => (
               <span
                 key={label}
                 className="move-weekday"

@@ -1255,6 +1255,9 @@ button.update-line:hover {
 
 .settings-dialog {
   width: min(480px, calc(100vw - 32px));
+  /* Fixed to the top, so the tabs stay put when a taller or shorter one opens. Leaves room for the
+     tallest tab in a short window. */
+  margin-top: clamp(16px, calc(20vh - 82px), 64px);
 }
 
 .settings-tabs,
@@ -1277,6 +1280,11 @@ button.update-line:hover {
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+/* Sized to their labels, so the longest stays on one line. */
+.settings-tabs button {
+  flex-basis: auto;
 }
 
 .segmented {

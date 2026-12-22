@@ -55,9 +55,14 @@ export type TodoPatch = {
   notesOpen?: boolean;
 };
 
+/** What happens to unfinished todos on past days when Tarea opens or a new day starts. */
+export type CarryForward = "automatic" | "ask" | "never";
+
 export type PrepareToday = {
   today: string;
   moved: number;
+  /** Unfinished todos on past days, counted only when Tarea should ask before moving them. */
+  waiting: number;
   problems: string[];
 };
 

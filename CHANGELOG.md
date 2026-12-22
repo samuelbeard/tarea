@@ -9,9 +9,15 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 - The history button beside Add update… in a todo's menu opens a flow diagram of its life: when it was created, each day it has been on, its status changes and your updates.
 - A todo's file now records when its status changes and when it moves to another day, whether you moved it or it carried forward. These are kept in `updates` beside the updates you write, and show only in the history. Changes made before this version weren't recorded, so older todos start with less to show.
 - A day's note can be collapsed with the arrow above it. The choice is remembered and applies to every day.
+- Settings has a choice for unfinished todos from past days: move them to today as before, ask first, or leave them in place.
+- A todo left on a past day can be moved to today from Move to another day….
+- Settings can start the calendar week on Monday, Sunday or Saturday.
+- Settings can turn off the check for updates when Tarea opens. Check for Updates… in the Tarea menu still works.
 
 ### Changed
 
+- The todos folder has moved to a new Todos tab in Settings.
+- Settings opens near the top of the window, so its tabs stay in place as you switch between them.
 - Editing a day's note or a todo's notes opens an editor at least as tall as the note, which grows as you type, so every line stays in view.
 - The calendar shows two dots under a day that has both todos and a day note. A day with only one of them has one dot.
 

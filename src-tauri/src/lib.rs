@@ -109,7 +109,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             library::get_library,
             library::set_library,
+            library::get_carry_forward,
+            library::set_carry_forward,
             todo::prepare_today,
+            todo::carry_forward_now,
             todo::list_days,
             todo::load_day,
             todo::create_todo,

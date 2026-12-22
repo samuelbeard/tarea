@@ -1,3 +1,4 @@
+use crate::library::CarryForward;
 use chrono::{Local, NaiveDate, SecondsFormat};
 use serde::{Deserialize, Serialize};
 use serde_yaml::{Mapping, Value};
@@ -226,6 +227,8 @@ fn lenient_priority<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Priority,
 pub struct PrepareToday {
     pub today: String,
     pub moved: usize,
+    /// Unfinished todos on past days, counted only when Tarea should ask before moving them.
+    pub waiting: usize,
     pub problems: Vec<String>,
 }
 
@@ -831,7 +834,9 @@ fn shift_todo(
     if from_day == to_day {
         return Err("That todo is already on that day.".into());
     }
-    if to_date <= today {
+    // Today is only for todos left on a past day, which don't always carry forward.
+    let from_past = parse_day(from_day)? < today;
+    if to_date < today || (to_date == today && !from_past) {
         return Err("Todos can only be moved to a future day.".into());
     }
     let todo = find_todo(library, from_day, id)?;
@@ -891,11 +896,9 @@ fn remove_todo(
     remove_dir_if_empty(&dir)
 }
 
-/// Carries unfinished todos from past days to today. A todo that can't be moved is reported
-/// and left where it is, so one bad file never blocks the rest.
-fn roll_forward(library: &Path, today: NaiveDate) -> Result<(usize, Vec<String>), String> {
-    let today_str = today.format("%Y-%m-%d").to_string();
-    let mut moved = 0usize;
+/// Finds the unfinished todos on past days, oldest day first, and any files that can't be read.
+fn unfinished_before(library: &Path, today: NaiveDate) -> Result<(Vec<Todo>, Vec<String>), String> {
+    let mut todos = Vec::new();
     let mut problems = Vec::new();
     for day in list_day_names(library)? {
         let date = parse_day(&day)?;
@@ -910,20 +913,30 @@ fn roll_forward(library: &Path, today: NaiveDate) -> Result<(usize, Vec<String>)
             }
         };
         problems.extend(scanned.problems);
-        for todo in scanned.todos {
-            if !todo.status.is_open() {
-                continue;
-            }
-            let kind = UpdateKind::Carried {
-                from: day.clone(),
-                to: today_str.clone(),
-            };
-            match relocate(library, &todo, &today_str, kind) {
-                Ok(_) => moved += 1,
-                Err(err) => {
-                    problems.push(format!("Could not carry \"{}\" forward: {err}", todo.title))
-                }
-            }
+        todos.extend(
+            scanned
+                .todos
+                .into_iter()
+                .filter(|todo| todo.status.is_open()),
+        );
+    }
+    Ok((todos, problems))
+}
+
+/// Carries unfinished todos from past days to today. A todo that can't be moved is reported
+/// and left where it is, so one bad file never blocks the rest.
+fn roll_forward(library: &Path, today: NaiveDate) -> Result<(usize, Vec<String>), String> {
+    let today_str = today.format("%Y-%m-%d").to_string();
+    let mut moved = 0usize;
+    let (todos, mut problems) = unfinished_before(library, today)?;
+    for todo in todos {
+        let kind = UpdateKind::Carried {
+            from: todo.day.clone(),
+            to: today_str.clone(),
+        };
+        match relocate(library, &todo, &today_str, kind) {
+            Ok(_) => moved += 1,
+            Err(err) => problems.push(format!("Could not carry \"{}\" forward: {err}", todo.title)),
         }
     }
     Ok((moved, problems))
@@ -973,16 +986,41 @@ fn parse_priority(priority: &str) -> Result<Priority, String> {
     }
 }
 
+/// Carries unfinished todos to today, counts them so the app can ask, or leaves them alone.
+fn prepare(library: &Path, today: NaiveDate, mode: CarryForward) -> Result<PrepareToday, String> {
+    let (moved, waiting, problems) = match mode {
+        CarryForward::Automatic => {
+            let (moved, problems) = roll_forward(library, today)?;
+            (moved, 0, problems)
+        }
+        CarryForward::Ask => {
+            let (todos, problems) = unfinished_before(library, today)?;
+            (0, todos.len(), problems)
+        }
+        CarryForward::Never => (0, 0, Vec::new()),
+    };
+    Ok(PrepareToday {
+        today: today.format("%Y-%m-%d").to_string(),
+        moved,
+        waiting,
+        problems,
+    })
+}
+
+/// Gets today ready as the carry-forward setting says.
 #[tauri::command(async)]
 pub fn prepare_today(app: tauri::AppHandle) -> Result<PrepareToday, String> {
     crate::library::with_library(&app, |library| {
-        let today = Local::now().date_naive();
-        let (moved, problems) = roll_forward(library, today)?;
-        Ok(PrepareToday {
-            today: today.format("%Y-%m-%d").to_string(),
-            moved,
-            problems,
-        })
+        let mode = crate::library::carry_forward(&app)?;
+        prepare(library, Local::now().date_naive(), mode)
+    })
+}
+
+/// Carries unfinished todos to today whatever the setting, for when the user said yes.
+#[tauri::command(async)]
+pub fn carry_forward_now(app: tauri::AppHandle) -> Result<PrepareToday, String> {
+    crate::library::with_library(&app, |library| {
+        prepare(library, Local::now().date_naive(), CarryForward::Automatic)
     })
 }
 
@@ -1374,6 +1412,34 @@ mod tests {
 
         let days = list_day_names(library.path()).unwrap();
         assert_eq!(days, vec!["2026-10-05", "2026-10-06", "2026-10-08"]);
+    }
+
+    #[test]
+    fn asking_and_never_leave_todos_where_they_are() {
+        let library = TempDir::new("rollover-modes");
+        let oct5 = day(2026, 10, 5);
+        let oct6 = day(2026, 10, 6);
+        add_todo(library.path(), &iso(oct5), "Unfinished", None, oct5).unwrap();
+
+        let ask = prepare(library.path(), oct6, CarryForward::Ask).unwrap();
+        assert_eq!((ask.moved, ask.waiting), (0, 1));
+        let never = prepare(library.path(), oct6, CarryForward::Never).unwrap();
+        assert_eq!((never.moved, never.waiting), (0, 0));
+        assert_eq!(read_day(library.path(), &iso(oct5)).unwrap().len(), 1);
+
+        let automatic = prepare(library.path(), oct6, CarryForward::Automatic).unwrap();
+        assert_eq!((automatic.moved, automatic.waiting), (1, 0));
+        assert_eq!(read_day(library.path(), &iso(oct6)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_todo_left_on_a_past_day_can_move_to_today() {
+        let library = TempDir::new("move-today");
+        let oct5 = day(2026, 10, 5);
+        let oct6 = day(2026, 10, 6);
+        let todo = add_todo(library.path(), &iso(oct5), "Left behind", None, oct5).unwrap();
+        let moved = shift_todo(library.path(), &todo.id, &iso(oct5), &iso(oct6), oct6).unwrap();
+        assert_eq!(moved.day, "2026-10-06");
     }
 
     #[test]

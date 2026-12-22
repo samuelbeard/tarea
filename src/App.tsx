@@ -7,6 +7,7 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  carryForwardNow,
   createTodo,
   deleteTodo,
   errorMessage,
@@ -18,6 +19,7 @@ import {
   recentProjects,
   reorderTodos,
   saveNote,
+  setCarryForward,
   setLibrary,
   updateTodo,
   changeTodoUpdates,
@@ -39,12 +41,19 @@ import {
   todayISO,
   type MonthCursor,
 } from "./dates";
+import { autoUpdateCheckEnabled } from "./preferences";
 import {
   focusFirstTodo,
   isTyping,
   singleKeyShortcutsEnabled,
 } from "./shortcuts";
-import type { DaySummary, Todo, TodoPatch, UpdateChange } from "./types";
+import type {
+  CarryForward,
+  DaySummary,
+  Todo,
+  TodoPatch,
+  UpdateChange,
+} from "./types";
 
 function App() {
   const [library, setLibraryPath] = useState<string | null | undefined>(
@@ -61,6 +70,9 @@ function App() {
   const [projects, setProjects] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [carried, setCarried] = useState(0);
+  /** Unfinished todos on past days that Tarea is asking about; 0 when it isn't. */
+  const [waiting, setWaitingState] = useState(0);
+  const waitingRef = useRef(0);
   const [booting, setBooting] = useState(true);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [focusAddRequest, setFocusAddRequest] = useState(0);
@@ -76,6 +88,11 @@ function App() {
   todayRef.current = today;
   selectedRef.current = selected;
 
+  const setWaiting = useCallback((count: number) => {
+    waitingRef.current = count;
+    setWaitingState(count);
+  }, []);
+
   /** Reads a short message out to screen readers. */
   const announce = useCallback((text: string) => {
     setAnnouncement((current) => ({ text, id: current.id + 1 }));
@@ -90,15 +107,17 @@ function App() {
   }, []);
 
   /**
-   * Reloads the days list and `day`. `rollover` also carries unfinished todos forward, which reads
-   * every past day, so it runs only when the date may have changed rather than on every edit.
+   * Reloads the days list and `day`. `rollover` also carries unfinished todos forward, or counts
+   * them to ask about. That reads every past day, so it runs only when the date may have changed
+   * rather than on every edit, or while asking, to keep the count right.
    */
   const reload = useCallback(async (day: string, rollover = false) => {
     const token = ++request.current;
     let problems: string[] = [];
-    if (rollover) {
+    if (rollover || waitingRef.current > 0) {
       const prepared = await prepareToday();
       if (prepared.moved > 0) setCarried(prepared.moved);
+      setWaiting(prepared.waiting);
       if (request.current !== token) return prepared.today;
       setToday(prepared.today);
       todayRef.current = prepared.today;
@@ -118,7 +137,7 @@ function App() {
     }
     reportProblems(problems, items.problems);
     return todayRef.current;
-  }, [reportProblems]);
+  }, [reportProblems, setWaiting]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +153,7 @@ function App() {
         const prepared = await prepareToday();
         if (cancelled) return;
         if (prepared.moved > 0) setCarried(prepared.moved);
+        setWaiting(prepared.waiting);
         setToday(prepared.today);
         todayRef.current = prepared.today;
         setSelected(prepared.today);
@@ -159,7 +179,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [reportProblems]);
+  }, [reportProblems, setWaiting]);
 
   useEffect(() => {
     if (!library) return;
@@ -227,7 +247,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (import.meta.env.PROD) void checkForUpdate(false);
+    if (import.meta.env.PROD && autoUpdateCheckEnabled()) void checkForUpdate(false);
   }, [checkForUpdate]);
 
   async function installUpdate() {
@@ -365,6 +385,31 @@ function App() {
     const items = await loadDay(preparedDay);
     setTodos(items.todos);
     setNote(items.note);
+  }
+
+  /** Moves the unfinished todos Tarea asked about to today. */
+  async function carryForward() {
+    try {
+      // Lets an edit to one of those todos land before its file moves.
+      await Promise.allSettled([...pendingSaves.current]);
+      const prepared = await track(carryForwardNow());
+      setWaiting(0);
+      setCarried(prepared.moved);
+      await reload(selectedRef.current);
+      reportProblems(prepared.problems);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  /**
+   * Saves the carry-forward setting. Asking starts straight away, but moving todos waits for the
+   * next launch or day, so trying the options never moves anything.
+   */
+  async function changeCarryForward(mode: CarryForward) {
+    setWaiting(0);
+    await track(setCarryForward(mode));
+    if (mode === "ask" && library) await reload(selectedRef.current, true);
   }
 
   async function chooseFolder() {
@@ -514,6 +559,7 @@ function App() {
             initialTab={settingsTab}
             library={library ?? null}
             onChangeFolder={pickLibrary}
+            onChangeCarryForward={changeCarryForward}
             onClose={() => setSettingsTab(null)}
           />
         ) : null}
@@ -536,6 +582,9 @@ function App() {
           onDismissError={() => setError(null)}
           carried={carried}
           onDismissCarried={() => setCarried(0)}
+          waiting={waiting}
+          onCarryForward={() => void carryForward()}
+          onDismissWaiting={() => setWaiting(0)}
           updateNotice={updateNotice}
           canInstallUpdate={release !== null}
           onInstallUpdate={() => void installUpdate()}
@@ -575,6 +624,7 @@ function App() {
           initialTab={settingsTab}
           library={library ?? null}
           onChangeFolder={pickLibrary}
+          onChangeCarryForward={changeCarryForward}
           onClose={() => setSettingsTab(null)}
         />
       ) : null}
