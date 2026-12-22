@@ -14,12 +14,13 @@ import {
   weekdayLabels,
   type MonthCursor,
 } from "../dates";
+import type { DaySummary } from "../types";
 
 type DaySidebarProps = {
   selected: string;
   today: string;
   cursor: MonthCursor;
-  days: string[];
+  days: DaySummary[];
   onShiftDay: (delta: number) => void;
   onShiftMonth: (delta: number) => void;
   onSelect: (iso: string) => void;
@@ -34,7 +35,10 @@ export function DaySidebar({
   onShiftMonth,
   onSelect,
 }: DaySidebarProps) {
-  const marked = useMemo(() => new Set(days), [days]);
+  const marked = useMemo(
+    () => new Map(days.map((day) => [day.date, day])),
+    [days],
+  );
   const cells = monthGrid(cursor.year, cursor.month);
   const labels = weekdayLabels();
   const weeks = Array.from({ length: cells.length / 7 }, (_, row) =>
@@ -161,13 +165,21 @@ export function DaySidebar({
               role="row"
             >
               {week.map((cell) => {
-                const hasTodos = marked.has(cell.iso);
+                const day = marked.get(cell.iso);
+                const label = [
+                  formatLong(cell.iso),
+                  day?.hasTodos ? "has todos" : "",
+                  day?.hasNote ? "has a note" : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ");
                 const className = [
                   "day-cell",
                   cell.inMonth ? "" : "is-outside",
                   cell.iso === selected ? "is-selected" : "",
                   cell.iso === today ? "is-today" : "",
-                  hasTodos ? "has-todos" : "",
+                  day?.hasTodos ? "has-todos" : "",
+                  day?.hasNote ? "has-note" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -182,11 +194,7 @@ export function DaySidebar({
                       className={className}
                       data-iso={cell.iso}
                       tabIndex={cell.iso === tabStop ? 0 : -1}
-                      aria-label={
-                        hasTodos
-                          ? `${formatLong(cell.iso)}, has todos`
-                          : formatLong(cell.iso)
-                      }
+                      aria-label={label}
                       aria-current={cell.iso === today ? "date" : undefined}
                       onClick={() => onSelect(cell.iso)}
                     >

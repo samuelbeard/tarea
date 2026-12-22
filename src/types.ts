@@ -61,6 +61,13 @@ export type PrepareToday = {
   problems: string[];
 };
 
+/** A day that has something on it, and what. */
+export type DaySummary = {
+  date: string;
+  hasTodos: boolean;
+  hasNote: boolean;
+};
+
 export type DayTodos = {
   todos: Todo[];
   problems: string[];

@@ -44,7 +44,7 @@ import {
   isTyping,
   singleKeyShortcutsEnabled,
 } from "./shortcuts";
-import type { Todo, TodoPatch, UpdateChange } from "./types";
+import type { DaySummary, Todo, TodoPatch, UpdateChange } from "./types";
 
 function App() {
   const [library, setLibraryPath] = useState<string | null | undefined>(
@@ -55,7 +55,7 @@ function App() {
   const [cursor, setCursor] = useState<MonthCursor>(() =>
     cursorFromISO(todayISO()),
   );
-  const [days, setDays] = useState<string[]>([]);
+  const [days, setDays] = useState<DaySummary[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [note, setNote] = useState("");
   const [projects, setProjects] = useState<string[]>([]);

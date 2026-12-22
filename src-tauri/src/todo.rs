@@ -229,6 +229,15 @@ pub struct PrepareToday {
     pub problems: Vec<String>,
 }
 
+/// A day that has something on it, and what: the calendar shows a dot for each.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DaySummary {
+    date: String,
+    has_todos: bool,
+    has_note: bool,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DayTodos {
@@ -552,6 +561,14 @@ fn relocate(library: &Path, todo: &Todo, to_day: &str, kind: UpdateKind) -> Resu
 }
 
 fn list_day_names(library: &Path) -> Result<Vec<String>, String> {
+    Ok(summarize_days(library)?
+        .into_iter()
+        .map(|day| day.date)
+        .collect())
+}
+
+/// Lists the days that have todos or a note, oldest first.
+fn summarize_days(library: &Path) -> Result<Vec<DaySummary>, String> {
     if !library.is_dir() {
         return Err("The todo folder is missing. Choose it again.".into());
     }
@@ -568,13 +585,20 @@ fn list_day_names(library: &Path) -> Result<Vec<String>, String> {
         if parse_day(&name).is_err() {
             continue;
         }
-        if markdown_files(&entry.path())?.is_empty() && !entry.path().join(NOTE_FILE).is_file() {
-            let _ = remove_dir_if_empty(&entry.path());
+        let dir = entry.path();
+        let has_todos = !markdown_files(&dir)?.is_empty();
+        if !has_todos && !dir.join(NOTE_FILE).is_file() {
+            let _ = remove_dir_if_empty(&dir);
             continue;
         }
-        days.push(name);
+        days.push(DaySummary {
+            date: name,
+            has_todos,
+            // A blank file shows as no note. One that can't be read is still there, so it counts.
+            has_note: read_note(&dir).map_or(true, |note| !note.is_empty()),
+        });
     }
-    days.sort();
+    days.sort_by(|a, b| a.date.cmp(&b.date));
     Ok(days)
 }
 
@@ -963,8 +987,8 @@ pub fn prepare_today(app: tauri::AppHandle) -> Result<PrepareToday, String> {
 }
 
 #[tauri::command(async)]
-pub fn list_days(app: tauri::AppHandle) -> Result<Vec<String>, String> {
-    crate::library::with_library(&app, list_day_names)
+pub fn list_days(app: tauri::AppHandle) -> Result<Vec<DaySummary>, String> {
+    crate::library::with_library(&app, summarize_days)
 }
 
 #[tauri::command(async)]
@@ -1881,6 +1905,32 @@ mod tests {
         write_note(library.path(), "2026-10-05", "   ").unwrap();
         assert!(!dir.exists());
         assert_eq!(list_day_names(library.path()).unwrap(), vec!["2026-10-06"]);
+    }
+
+    #[test]
+    fn day_summaries_say_which_days_have_todos_and_notes() {
+        let library = TempDir::new("summaries");
+        let today = day(2026, 10, 5);
+        let path = library.path();
+        write_note(path, "2026-10-07", "Just a note").unwrap();
+        add_todo(path, "2026-10-06", "Both", None, today).unwrap();
+        write_note(path, "2026-10-06", "And a note").unwrap();
+        add_todo(path, "2026-10-05", "Just a todo", None, today).unwrap();
+        fs::write(path.join("2026-10-05").join(NOTE_FILE), "\n").unwrap();
+
+        let summary = |date: &str, has_todos, has_note| DaySummary {
+            date: date.into(),
+            has_todos,
+            has_note,
+        };
+        assert_eq!(
+            summarize_days(path).unwrap(),
+            vec![
+                summary("2026-10-05", true, false),
+                summary("2026-10-06", true, true),
+                summary("2026-10-07", false, true),
+            ]
+        );
     }
 
     #[test]

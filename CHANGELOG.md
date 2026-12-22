@@ -13,6 +13,11 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 ### Changed
 
 - Editing a day's note or a todo's notes opens an editor at least as tall as the note, which grows as you type, so every line stays in view.
+- The calendar shows two dots under a day that has both todos and a day note. A day with only one of them has one dot.
+
+### Fixed
+
+- The calendar for moving a todo no longer marks days that have only a day note as having todos.
 
 ## [1.3.0] - 2026-12-16
 

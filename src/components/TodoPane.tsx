@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -10,7 +11,7 @@ import { ChevronRight, PencilLine } from "lucide-react";
 import { getCollapsedProjects, setCollapsedProjects } from "../collapsed";
 import { formatLong, formatRelative } from "../dates";
 import { focusFirstTodo, todoElements } from "../shortcuts";
-import type { Todo, TodoPatch, UpdateChange } from "../types";
+import type { DaySummary, Todo, TodoPatch, UpdateChange } from "../types";
 import { DayNote } from "./DayNote";
 import { normalizeProject } from "./ProjectSuggestions";
 import { TodoItem } from "./TodoItem";
@@ -22,7 +23,7 @@ type TodoPaneProps = {
   note: string;
   recentProjects: string[];
   /** Days that have todos, for the move calendar. */
-  days: string[];
+  days: DaySummary[];
   error: string | null;
   onDismissError: () => void;
   /** How many unfinished todos were last carried forward to today; 0 hides the notice. */
@@ -127,6 +128,10 @@ export function TodoPane({
   const [collapsed, setCollapsed] = useState(getCollapsedProjects);
   const refocusId = useRef<string | null>(null);
   const groups = groupByProject(todos);
+  const busyDays = useMemo(
+    () => days.filter((day) => day.hasTodos).map((day) => day.date),
+    [days],
+  );
 
   function setProjectCollapsed(project: string, shut: boolean) {
     setCollapsed((current) => {
@@ -453,7 +458,7 @@ export function TodoPane({
                   todo={todo}
                   today={today}
                   recentProjects={recentProjects}
-                  busyDays={days}
+                  busyDays={busyDays}
                   canReorder={group.todos.length > 1}
                   dragging={drag?.id === todo.id}
                   onDragStart={startDrag}

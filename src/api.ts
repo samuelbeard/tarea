@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  DaySummary,
   DayTodos,
   PrepareToday,
   Todo,
@@ -25,7 +26,7 @@ export function prepareToday(): Promise<PrepareToday> {
   return invoke("prepare_today");
 }
 
-export function listDays(): Promise<string[]> {
+export function listDays(): Promise<DaySummary[]> {
   return invoke("list_days");
 }
 

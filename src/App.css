@@ -1075,7 +1075,8 @@ button.update-line:hover {
   color: var(--accent-ink);
 }
 
-.day-cell.has-todos::after {
+.day-cell.has-todos::after,
+.day-cell.has-note::after {
   content: "";
   position: absolute;
   width: 4px;
@@ -1085,6 +1086,12 @@ button.update-line:hover {
   left: 50%;
   bottom: 5px;
   translate: -50% 0;
+}
+
+/* Two dots: the shadow is the second, so the first moves left to keep the pair centred. */
+.day-cell.has-todos.has-note::after {
+  translate: calc(-50% - 3px) 0;
+  box-shadow: 6px 0 currentColor;
 }
 
 .sidebar-note {
