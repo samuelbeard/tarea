@@ -54,7 +54,8 @@ pub struct Todo {
     pub notes: String,
     /// Whether the notes were left open. None for todos saved before this was remembered.
     pub notes_open: Option<bool>,
-    /// Short progress updates, oldest first. The newest shows under the title.
+    /// The todo's history, oldest first: progress notes the user wrote, and changes recorded for
+    /// them. The newest note shows under the title; the recorded changes aren't shown yet.
     pub updates: Vec<Update>,
     pub filename: String,
     pub day: String,
@@ -67,12 +68,43 @@ pub struct Todo {
     pub extra: Mapping,
 }
 
-/// One progress update on a todo: what was true, and when it was written.
+/// One entry in a todo's history, saved as `at` beside a key naming its kind.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Update {
     /// When it was added, as RFC 3339 local time with its offset.
     pub at: String,
-    pub text: String,
+    #[serde(flatten)]
+    pub kind: UpdateKind,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateKind {
+    /// A progress note the user wrote.
+    Text(String),
+    Status {
+        from: Status,
+        to: Status,
+    },
+    /// The user moved it to another day.
+    Moved {
+        from: String,
+        to: String,
+    },
+    /// It was unfinished, so it carried forward by itself.
+    Carried {
+        from: String,
+        to: String,
+    },
+}
+
+impl Update {
+    fn now(kind: UpdateKind) -> Self {
+        Update {
+            at: now_stamp(),
+            kind,
+        }
+    }
 }
 
 const KNOWN_KEYS: [&str; 9] = [
@@ -125,7 +157,7 @@ struct Frontmatter {
     updates: Vec<Update>,
 }
 
-/// Reads `updates`, skipping hand-edited entries that have no text.
+/// Reads `updates`, skipping hand-edited entries that aren't a note or a change it knows.
 fn lenient_updates<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<Update>, D::Error> {
     let Value::Sequence(items) = Value::deserialize(de)? else {
         return Ok(Vec::new());
@@ -133,15 +165,40 @@ fn lenient_updates<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<Update
     Ok(items
         .iter()
         .filter_map(|item| {
-            let text = clean_update(item.get("text")?.as_str()?).ok()?;
+            let kind = read_update_kind(item)?;
             let at = item
                 .get("at")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            Some(Update { at, text })
+            Some(Update { at, kind })
         })
         .collect())
+}
+
+fn read_update_kind(item: &Value) -> Option<UpdateKind> {
+    if let Some(text) = item.get("text") {
+        return Some(UpdateKind::Text(clean_update(text.as_str()?).ok()?));
+    }
+    let ends = |key: &str| {
+        let change = item.get(key)?;
+        Some((change.get("from")?.as_str()?, change.get("to")?.as_str()?))
+    };
+    let days = |key: &str| {
+        let (from, to) = ends(key)?;
+        parse_day(from).and(parse_day(to)).ok()?;
+        Some((from.to_string(), to.to_string()))
+    };
+    if let Some((from, to)) = ends("status") {
+        return Some(UpdateKind::Status {
+            from: parse_status(from).ok()?,
+            to: parse_status(to).ok()?,
+        });
+    }
+    if let Some((from, to)) = days("moved") {
+        return Some(UpdateKind::Moved { from, to });
+    }
+    days("carried").map(|(from, to)| UpdateKind::Carried { from, to })
 }
 
 /// Reads `order` without failing the whole file when it has been hand-edited into nonsense.
@@ -472,7 +529,8 @@ fn remove_dir_if_empty(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn relocate(library: &Path, todo: &Todo, to_day: &str) -> Result<Todo, String> {
+/// Moves a todo's file to another day and adds `kind`, which says why, to its history.
+fn relocate(library: &Path, todo: &Todo, to_day: &str, kind: UpdateKind) -> Result<Todo, String> {
     let from_dir = day_dir(library, &todo.day)?;
     let to_dir = day_dir(library, to_day)?;
     fs::create_dir_all(&to_dir)
@@ -481,16 +539,15 @@ fn relocate(library: &Path, todo: &Todo, to_day: &str) -> Result<Todo, String> {
     let dest = to_dir.join(&filename);
     move_file(&from_dir.join(&todo.filename), &dest)?;
     remove_dir_if_empty(&from_dir)?;
-    let moved = Todo {
+    let mut moved = Todo {
         filename,
         day: to_day.to_string(),
+        // Its place on the old day means nothing on the new one, so it joins the end there.
         order: None,
         ..todo.clone()
     };
-    // Its place on the old day means nothing on the new one, so it joins the end there.
-    if todo.order.is_some() {
-        write_todo(&dest, &moved)?;
-    }
+    moved.updates.push(Update::now(kind));
+    write_todo(&dest, &moved)?;
     Ok(moved)
 }
 
@@ -669,6 +726,12 @@ fn edit_todo(library: &Path, day: &str, id: &str, patch: TodoPatch) -> Result<To
         if status == Status::Complete && todo.status != Status::Complete {
             todo.notes_open = Some(false);
         }
+        if status != todo.status {
+            todo.updates.push(Update::now(UpdateKind::Status {
+                from: todo.status,
+                to: status,
+            }));
+        }
         todo.status = status;
     }
     if let Some(priority) = patch.priority {
@@ -693,14 +756,15 @@ fn add_update(library: &Path, day: &str, id: &str, text: &str, at: &str) -> Resu
     let mut todo = find_todo(library, day, id)?;
     todo.updates.push(Update {
         at: at.to_string(),
-        text: clean_update(text)?,
+        kind: UpdateKind::Text(clean_update(text)?),
     });
     write_todo(&dir.join(&todo.filename), &todo)?;
     Ok(todo)
 }
 
-/// Rewrites or removes the update at `index`. `at` must still match it, so a file edited
-/// elsewhere since the list was shown never has the wrong update changed.
+/// Rewrites or removes the note at `index`. `at` must still match it, so a file edited
+/// elsewhere since the list was shown never has the wrong update changed. Recorded changes
+/// can't be altered.
 fn change_update(
     library: &Path,
     day: &str,
@@ -711,11 +775,15 @@ fn change_update(
 ) -> Result<Todo, String> {
     let dir = day_dir(library, day)?;
     let mut todo = find_todo(library, day, id)?;
-    if todo.updates.get(index).map(|update| update.at.as_str()) != Some(at) {
+    let is_shown_note = todo
+        .updates
+        .get(index)
+        .is_some_and(|update| update.at == at && matches!(update.kind, UpdateKind::Text(_)));
+    if !is_shown_note {
         return Err("That update has changed since it was shown. Try again.".into());
     }
     match text {
-        Some(text) => todo.updates[index].text = clean_update(text)?,
+        Some(text) => todo.updates[index].kind = UpdateKind::Text(clean_update(text)?),
         None => {
             todo.updates.remove(index);
         }
@@ -743,7 +811,11 @@ fn shift_todo(
         return Err("Todos can only be moved to a future day.".into());
     }
     let todo = find_todo(library, from_day, id)?;
-    relocate(library, &todo, to_day)
+    let kind = UpdateKind::Moved {
+        from: from_day.to_string(),
+        to: to_day.to_string(),
+    };
+    relocate(library, &todo, to_day, kind)
 }
 
 /// Puts a day's todos in the order of `ids`. Todos missing from `ids`, such as ones added by
@@ -818,7 +890,11 @@ fn roll_forward(library: &Path, today: NaiveDate) -> Result<(usize, Vec<String>)
             if !todo.status.is_open() {
                 continue;
             }
-            match relocate(library, &todo, &today_str) {
+            let kind = UpdateKind::Carried {
+                from: day.clone(),
+                to: today_str.clone(),
+            };
+            match relocate(library, &todo, &today_str, kind) {
                 Ok(_) => moved += 1,
                 Err(err) => {
                     problems.push(format!("Could not carry \"{}\" forward: {err}", todo.title))
@@ -1844,11 +1920,11 @@ mod tests {
             vec![
                 Update {
                     at: first_at.into(),
-                    text: "Started building".into()
+                    kind: note("Started building")
                 },
                 Update {
                     at: second_at.into(),
-                    text: "Fully written, sent for review".into()
+                    kind: note("Fully written, sent for review")
                 },
             ]
         );
@@ -1866,7 +1942,7 @@ mod tests {
             Some("Sent for review"),
         )
         .unwrap();
-        assert_eq!(edited.updates[1].text, "Sent for review");
+        assert_eq!(edited.updates[1].kind, note("Sent for review"));
         assert_eq!(edited.updates[1].at, second_at);
 
         let removed = change_update(library.path(), &date, &todo.id, 0, first_at, None).unwrap();
@@ -1878,6 +1954,71 @@ mod tests {
 
         change_update(library.path(), &date, &todo.id, 0, second_at, None).unwrap();
         assert!(!fs::read_to_string(&path).unwrap().contains("updates"));
+    }
+
+    fn note(text: &str) -> UpdateKind {
+        UpdateKind::Text(text.into())
+    }
+
+    fn kinds(todo: &Todo) -> Vec<UpdateKind> {
+        todo.updates
+            .iter()
+            .map(|update| update.kind.clone())
+            .collect()
+    }
+
+    #[test]
+    fn status_changes_and_moves_are_recorded() {
+        let library = TempDir::new("updates-events");
+        let today = day(2026, 12, 10);
+        let later = day(2026, 12, 14);
+        let todo = add_todo(library.path(), &iso(today), "Track me", None, today).unwrap();
+        let set_status = |status| {
+            let patch = TodoPatch {
+                title: None,
+                notes: None,
+                status: Some(status),
+                priority: None,
+                project: None,
+                notes_open: None,
+            };
+            edit_todo(library.path(), &iso(today), &todo.id, patch).unwrap()
+        };
+        // Choosing the status it already has isn't a change.
+        assert!(set_status(Status::Incomplete).updates.is_empty());
+        let blocked = set_status(Status::Blocked);
+        let at = blocked.updates[0].at.clone();
+        assert!(chrono::DateTime::parse_from_rfc3339(&at).is_ok());
+
+        // A recorded change can't be edited or deleted as if it were a note.
+        for text in [Some("Nope"), None] {
+            assert!(change_update(library.path(), &iso(today), &todo.id, 0, &at, text).is_err());
+        }
+
+        shift_todo(library.path(), &todo.id, &iso(today), &iso(later), today).unwrap();
+        let loaded = read_day(library.path(), &iso(later)).unwrap().remove(0);
+        assert_eq!(
+            kinds(&loaded),
+            vec![
+                UpdateKind::Status {
+                    from: Status::Incomplete,
+                    to: Status::Blocked,
+                },
+                UpdateKind::Moved {
+                    from: iso(today),
+                    to: iso(later),
+                },
+            ]
+        );
+
+        // The app and the files both rely on this shape.
+        assert_eq!(
+            serde_yaml::to_value(&loaded.updates[0]).unwrap(),
+            serde_yaml::from_str::<Value>(&format!(
+                "at: '{at}'\nstatus:\n  from: incomplete\n  to: blocked\n"
+            ))
+            .unwrap()
+        );
     }
 
     #[test]
@@ -1913,19 +2054,31 @@ mod tests {
         assert_eq!(moved, 1);
         assert!(problems.is_empty());
         let loaded = read_day(library.path(), &iso(today)).unwrap();
-        assert_eq!(loaded[0].updates.len(), 1);
-        assert_eq!(loaded[0].updates[0].text, "Halfway");
+        assert_eq!(
+            kinds(&loaded[0]),
+            vec![
+                note("Halfway"),
+                UpdateKind::Status {
+                    from: Status::Incomplete,
+                    to: Status::InProgress,
+                },
+                UpdateKind::Carried {
+                    from: iso(yesterday),
+                    to: iso(today),
+                },
+            ]
+        );
         assert_eq!(loaded[0].notes, "Some notes");
     }
 
     #[test]
-    fn hand_edited_updates_without_text_are_skipped() {
+    fn hand_edited_updates_that_make_no_sense_are_skipped() {
         let library = TempDir::new("updates-lenient");
         let dir = library.path().join("2026-12-10");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("odd.md"),
-            "---\nid: odd\ntitle: Odd\nstatus: incomplete\ncreated: '2026-12-10'\nupdates:\n- at: 2026-12-10T09:00:00+00:00\n  text: Kept\n- at: 2026-12-10T10:00:00+00:00\n- just a string\n- text: No time\n---\n",
+            "---\nid: odd\ntitle: Odd\nstatus: incomplete\ncreated: '2026-12-10'\nupdates:\n- at: 2026-12-10T09:00:00+00:00\n  text: Kept\n- at: 2026-12-10T10:00:00+00:00\n- just a string\n- text: No time\n- status:\n    from: incomplete\n    to: finished\n- moved:\n    to: 2026-12-10\n- carried:\n    from: someday\n    to: 2026-12-10\n---\n",
         )
         .unwrap();
         let loaded = read_day(library.path(), "2026-12-10").unwrap();
@@ -1934,11 +2087,11 @@ mod tests {
             vec![
                 Update {
                     at: "2026-12-10T09:00:00+00:00".into(),
-                    text: "Kept".into()
+                    kind: note("Kept")
                 },
                 Update {
                     at: String::new(),
-                    text: "No time".into()
+                    kind: note("No time")
                 },
             ]
         );

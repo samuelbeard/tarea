@@ -47,14 +47,22 @@ Each todo is a markdown file. The details sit in a short header at the top, and 
 ---
 id: 1761040000000-000000
 title: Buy milk
-status: incomplete   # incomplete, in_progress, blocked, complete or cancelled
+status: blocked      # incomplete, in_progress, blocked, complete or cancelled
 priority: high       # left out when normal
 created: '2026-10-21'
 project: Errands     # optional
 notes_open: false    # whether the notes were left open; set to false on completion
-updates:             # optional progress updates, oldest first; the newest shows under the title
+updates:             # the todo's history, oldest first
 - at: '2026-10-21T10:00:00+01:00'
-  text: Asked at the corner shop
+  text: Asked at the corner shop     # an update you wrote; the newest shows under the title
+- at: '2026-10-21T10:05:00+01:00'
+  status:                            # a status change
+    from: incomplete
+    to: blocked
+- at: '2026-10-22T08:30:00+01:00'
+  carried:                           # carried forward to today; "moved" when you moved it
+    from: '2026-10-21'
+    to: '2026-10-22'
 ---
 
 Oat, not dairy.

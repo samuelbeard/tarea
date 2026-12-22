@@ -16,7 +16,7 @@ import type {
   Status,
   Todo,
   TodoPatch,
-  TodoUpdate,
+  TodoNoteUpdate,
   UpdateChange,
 } from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -36,7 +36,8 @@ type MenuPoint = { x: number; y: number; kind: "actions" | "status" };
 /** Adding a new update, or rewriting the one at `index` (which must still be from `at`). */
 type UpdateEditor = { mode: "add" } | { mode: "edit"; index: number; at: string };
 
-type IndexedUpdate = { update: TodoUpdate; index: number };
+/** A note the user wrote, with its place in the todo's whole history. */
+type IndexedUpdate = { update: TodoNoteUpdate; index: number };
 
 type TodoItemProps = {
   todo: Todo;
@@ -103,12 +104,13 @@ export function TodoItem({
   const status = STATUSES[todo.status];
   const StatusIcon = status.icon;
   const hasNotes = todo.notes.trim().length > 0;
-  const latestUpdate = todo.updates.length - 1;
-  // Closed, only the newest shows; open, the whole history, newest first.
-  const shownUpdates: IndexedUpdate[] = todo.updates
-    .map((update, index) => ({ update, index }))
-    .slice(notesOpen ? 0 : Math.max(0, latestUpdate))
+  // Recorded status and day changes are left out; indexes still count them, as saving expects.
+  const noteUpdates: IndexedUpdate[] = todo.updates
+    .flatMap((update, index) => ("text" in update ? [{ update, index }] : []))
     .reverse();
+  const latestUpdate = noteUpdates[0]?.index;
+  // Closed, only the newest shows; open, all of them, newest first.
+  const shownUpdates = notesOpen ? noteUpdates : noteUpdates.slice(0, 1);
 
   useEffect(() => {
     setDraftTitle(todo.title);
@@ -353,7 +355,10 @@ export function TodoItem({
       void onChangeUpdates(todo.id, { kind: "add", text }).catch(
         () => undefined,
       );
-    } else if (text !== todo.updates[editor.index]?.text) {
+    } else if (
+      text !==
+      noteUpdates.find(({ index }) => index === editor.index)?.update.text
+    ) {
       void onChangeUpdates(todo.id, {
         kind: "edit",
         index: editor.index,

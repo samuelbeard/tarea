@@ -7,14 +7,24 @@ export type Status =
 
 export type Priority = "high" | "normal" | "low";
 
-/** A short progress note on a todo, stamped when it was written. */
-export type TodoUpdate = {
-  /** RFC 3339 local time; empty when a hand-edited file left it out. */
-  at: string;
-  text: string;
-};
+/** RFC 3339 local time; empty when a hand-edited file left it out. */
+type Stamped = { at: string };
 
-/** A change to a todo's updates. `index` and `at` name an existing one. */
+/** A short progress note the user wrote on a todo. */
+export type TodoNoteUpdate = Stamped & { text: string };
+
+/** A change recorded for the user. `carried` is an unfinished todo moving to today by itself. */
+export type TodoEventUpdate = Stamped &
+  (
+    | { status: { from: Status; to: Status } }
+    | { moved: { from: string; to: string } }
+    | { carried: { from: string; to: string } }
+  );
+
+/** One entry in a todo's history. */
+export type TodoUpdate = TodoNoteUpdate | TodoEventUpdate;
+
+/** A change to a todo's notes in `updates`. `index` (in the whole list) and `at` name an existing one. */
 export type UpdateChange =
   | { kind: "add"; text: string }
   | { kind: "edit"; index: number; at: string; text: string }
@@ -30,7 +40,7 @@ export type Todo = {
   notes: string;
   /** Whether the notes were left open; null for todos saved before this was remembered. */
   notesOpen: boolean | null;
-  /** Oldest first; the newest shows under the title. */
+  /** The whole history, oldest first. Only the user's own notes are shown; the newest is under the title. */
   updates: TodoUpdate[];
   filename: string;
   day: string;

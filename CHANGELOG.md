@@ -4,6 +4,10 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- A todo's file now records when its status changes and when it moves to another day, whether you moved it or it carried forward. These are kept in `updates` beside the updates you write, but aren't shown in the app yet.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added
