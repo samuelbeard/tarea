@@ -8,6 +8,11 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 - The history button beside Add update… in a todo's menu opens a flow diagram of its life: when it was created, each day it has been on, its status changes and your updates.
 - A todo's file now records when its status changes and when it moves to another day, whether you moved it or it carried forward. These are kept in `updates` beside the updates you write, and show only in the history. Changes made before this version weren't recorded, so older todos start with less to show.
+- A day's note can be collapsed with the arrow above it. The choice is remembered and applies to every day.
+
+### Changed
+
+- Editing a day's note or a todo's notes opens an editor at least as tall as the note, which grows as you type, so every line stays in view.
 
 ## [1.3.0] - 2026-12-16
 

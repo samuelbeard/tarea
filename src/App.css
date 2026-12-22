@@ -353,8 +353,17 @@ button {
   transition: transform 0.12s ease;
 }
 
-.project-group.is-collapsed .project-toggle svg {
+.project-toggle[aria-expanded="false"] svg {
   transform: none;
+}
+
+/* Only the arrow turns; the pencil stays upright. */
+.project-toggle.day-note-toggle svg:last-child {
+  transform: none;
+}
+
+.day-note-toggle {
+  min-height: 24px;
 }
 
 .project-count {
@@ -766,12 +775,40 @@ button.update-line:hover {
   border-radius: 6px;
 }
 
-.notes {
-  display: block;
-  width: 100%;
+/* The text box and a hidden copy of its text share one grid cell, so the box is as tall as the text. */
+.note-editor {
+  display: grid;
   margin-top: 8px;
   min-height: 88px;
-  resize: vertical;
+  font-size: 0.95rem;
+}
+
+.note-editor > textarea,
+.note-editor::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border-width: 1px;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-editor > textarea {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+}
+
+.note-editor::after {
+  content: attr(data-value);
+  border-style: solid;
+  border-color: transparent;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .notes-view {

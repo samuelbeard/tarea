@@ -21,3 +21,23 @@ export function setCollapsedProjects(projects: Set<string>) {
     // The choice still applies for this session.
   }
 }
+
+const DAY_NOTE_KEY = "tarea.dayNoteCollapsed";
+
+/** Whether day notes are collapsed. One choice for every day, like a collapsed project. */
+export function getDayNoteCollapsed(): boolean {
+  try {
+    return localStorage.getItem(DAY_NOTE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setDayNoteCollapsed(collapsed: boolean) {
+  try {
+    if (collapsed) localStorage.setItem(DAY_NOTE_KEY, "true");
+    else localStorage.removeItem(DAY_NOTE_KEY);
+  } catch {
+    // The choice still applies for this session.
+  }
+}

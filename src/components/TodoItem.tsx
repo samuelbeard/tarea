@@ -30,6 +30,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { HistoryDialog } from "./HistoryDialog";
 import { Markdown } from "./Markdown";
 import { MoveDialog } from "./MoveDialog";
+import { NoteEditor } from "./NoteEditor";
 import { normalizeProject, ProjectSuggestions } from "./ProjectSuggestions";
 
 /** "status" is the status-only menu opened from the status box. */
@@ -87,6 +88,9 @@ export function TodoItem({
   );
   const [editingNotes, setEditingNotes] = useState(false);
   const [draftNotes, setDraftNotes] = useState(todo.notes);
+  const notesViewRef = useRef<HTMLDivElement>(null);
+  /** The notes' height when editing began, which the editor starts from. */
+  const [notesHeight, setNotesHeight] = useState(0);
   const [editingProject, setEditingProject] = useState(false);
   const [draftProject, setDraftProject] = useState(todo.project ?? "");
   const skipNotes = useRef(false);
@@ -278,6 +282,11 @@ export function TodoItem({
     );
   }
 
+  function startEditingNotes() {
+    setNotesHeight(notesViewRef.current?.offsetHeight ?? 0);
+    setEditingNotes(true);
+  }
+
   function commitNotes() {
     if (skipNotes.current) {
       skipNotes.current = false;
@@ -334,7 +343,8 @@ export function TodoItem({
   function toggleNotes() {
     const open = !notesOpen;
     setNotesOpen(open);
-    setEditingNotes(open && !todo.notes.trim());
+    if (open && !todo.notes.trim()) startEditingNotes();
+    else setEditingNotes(false);
     void onUpdate(todo.id, { notesOpen: open }).catch(() =>
       setNotesOpen(!open),
     );
@@ -747,13 +757,11 @@ export function TodoItem({
                 )
               : null}
             {notesOpen && editingNotes ? (
-              <textarea
-                className="notes"
+              <NoteEditor
                 value={draftNotes}
+                noteHeight={notesHeight}
                 placeholder="Notes"
                 aria-label={`Notes for ${todo.title}`}
-                rows={4}
-                autoFocus
                 onChange={(event) => setDraftNotes(event.currentTarget.value)}
                 onBlur={commitNotes}
                 onKeyDown={(event) => {
@@ -768,11 +776,12 @@ export function TodoItem({
             {notesOpen && !editingNotes && todo.notes.trim() ? (
               <>
                 <div
+                  ref={notesViewRef}
                   className="notes-view"
                   onMouseDown={(event) => {
                     if ((event.target as HTMLElement).closest("a")) return;
                     event.preventDefault();
-                    setEditingNotes(true);
+                    startEditingNotes();
                   }}
                 >
                   {/* The draft shows a clicked checkbox before its save comes back. */}
@@ -782,7 +791,7 @@ export function TodoItem({
                 <button
                   type="button"
                   className="text-button reveal-on-focus"
-                  onClick={() => setEditingNotes(true)}
+                  onClick={startEditingNotes}
                 >
                   Edit notes
                 </button>
@@ -792,7 +801,7 @@ export function TodoItem({
               <button
                 type="button"
                 className="text-button"
-                onClick={() => setEditingNotes(true)}
+                onClick={startEditingNotes}
               >
                 Write notes
               </button>
