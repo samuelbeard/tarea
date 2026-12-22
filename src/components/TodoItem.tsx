@@ -1,5 +1,5 @@
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import {
-  ChevronRight,
   Folder,
   GripVertical,
   History,
@@ -573,11 +573,10 @@ export function TodoItem({
             }
             onClick={toggleNotes}
           >
-            <ChevronRight
-              size={14}
-              strokeWidth={2}
-              // Filled when there are notes; the open path closes into a triangle.
-              fill={hasNotes ? "currentColor" : "none"}
+            <CaretRightIcon
+              size={12}
+              // Solid when there are notes, an outline chevron when there are none.
+              weight={hasNotes ? "fill" : "bold"}
               aria-hidden="true"
             />
           </button>

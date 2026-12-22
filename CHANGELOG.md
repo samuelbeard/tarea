@@ -22,6 +22,7 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 - The calendar shows two dots under a day that has both todos and a day note. A day with only one of them has one dot.
 - Tables in notes have borders, a shaded header and room around the text, and scroll sideways when they are too wide to fit.
 - Headings in notes have distinct sizes, and lists, quotes, code blocks, links, dividers and footnotes are easier to read.
+- The arrow beside a todo has a cleaner shape: a solid arrow when the todo has notes, and an outline chevron when it has none.
 
 ### Fixed
 
