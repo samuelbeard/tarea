@@ -4,6 +4,8 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
 ### Added
 
 - The history button beside Add update… in a todo's menu opens a flow diagram of its life: when it was created, each day it has been on, its status changes and your updates.
@@ -81,7 +83,8 @@ First beta release.
 - Update checking and installing from inside the app.
 - Only one copy of the app runs at a time.
 
-[Unreleased]: https://github.com/samuelbeard/tarea/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/samuelbeard/tarea/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/samuelbeard/tarea/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/samuelbeard/tarea/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/samuelbeard/tarea/compare/v0.1.1...v1.2.0
 [0.1.1]: https://github.com/samuelbeard/tarea/compare/v0.1.0...v0.1.1
