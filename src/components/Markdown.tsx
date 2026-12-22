@@ -123,8 +123,43 @@ function Link({ href, children }: ExtraProps & ComponentProps<"a">) {
   );
 }
 
+/** Keeps a press on a box's own scrollbar from reaching the notes, which would start editing. */
+function keepScrollbarPress(event: MouseEvent<HTMLElement>) {
+  const box = event.currentTarget;
+  if (event.target !== box) return;
+  const bottom = box.getBoundingClientRect().top + box.clientTop + box.clientHeight;
+  if (event.clientY >= bottom) event.stopPropagation();
+}
+
+/** A table in a frame that scrolls sideways when the table is wider than the notes. */
+function Table({ node: _node, ...props }: ExtraProps & ComponentProps<"table">) {
+  return (
+    <div
+      className="table-frame"
+      onMouseDown={keepScrollbarPress}
+    >
+      <table {...props} />
+    </div>
+  );
+}
+
+function CodeBlock({ node: _node, ...props }: ExtraProps & ComponentProps<"pre">) {
+  return (
+    <pre
+      {...props}
+      onMouseDown={keepScrollbarPress}
+    />
+  );
+}
+
 /** Kept the same between renders, so a clicked checkbox keeps its focus when the notes change. */
-const COMPONENTS: Components = { li: ListItem, input: TaskCheckbox, a: Link };
+const COMPONENTS: Components = {
+  li: ListItem,
+  input: TaskCheckbox,
+  a: Link,
+  table: Table,
+  pre: CodeBlock,
+};
 const REMARK_PLUGINS = [remarkGfm, remarkSoftBreaks];
 
 type MarkdownProps = {

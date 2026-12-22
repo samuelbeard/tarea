@@ -815,6 +815,8 @@ button.update-line:hover {
   margin-top: 8px;
   cursor: text;
   font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
   border-radius: 8px;
 }
 
@@ -830,13 +832,26 @@ button.update-line:hover {
 .notes-view ul,
 .notes-view ol,
 .notes-view pre,
-.notes-view blockquote {
-  margin: 0.4em 0;
+.notes-view blockquote,
+.notes-view .table-frame {
+  margin: 0.6em 0;
 }
 
 .notes-view ul,
 .notes-view ol {
-  padding-left: 1.25em;
+  padding-left: 1.4em;
+}
+
+.notes-view li + li,
+.notes-view li > ul,
+.notes-view li > ol {
+  margin-top: 0.2em;
+  margin-bottom: 0;
+}
+
+.notes-view li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Task list items: the checkbox sits where the bullet would, so tasks and plain bullets line up. */
@@ -865,18 +880,60 @@ button.update-line:hover {
   color: var(--ink);
 }
 
-.notes-view h1,
-.notes-view h2,
-.notes-view h3,
-.notes-view h4 {
-  margin: 0.55em 0 0.2em;
-  font-size: 1rem;
+.notes-view :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.35em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
   letter-spacing: 0;
   text-align: left;
 }
 
+.notes-view h1 {
+  font-size: 1.25rem;
+}
+
+.notes-view h2 {
+  font-size: 1.12rem;
+}
+
+.notes-view h3 {
+  font-size: 1.02rem;
+}
+
+.notes-view :is(h5, h6) {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* A heading straight after another belongs with it. */
+.notes-view :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0.4em;
+}
+
+.notes-view :is(strong, b) {
+  font-weight: 600;
+}
+
+.notes-view del {
+  color: var(--muted);
+}
+
 .notes-view a {
   color: var(--accent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 0.15em;
+}
+
+.notes-view a:hover {
+  text-decoration-color: currentColor;
+}
+
+.notes-view hr {
+  height: 1px;
+  margin: 1.1em 0;
+  border: 0;
+  background: var(--line);
 }
 
 .notes-view code {
@@ -889,9 +946,11 @@ button.update-line:hover {
 
 .notes-view pre {
   overflow: auto;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  line-height: 1.5;
 }
 
 .notes-view pre code {
@@ -900,14 +959,84 @@ button.update-line:hover {
 }
 
 .notes-view blockquote {
-  margin-left: 0;
-  padding-left: 0.75em;
-  border-left: 2px solid var(--line);
+  margin-inline: 0;
+  padding: 0.1em 0 0.1em 0.9em;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 40%, var(--line));
   color: var(--muted);
+}
+
+.notes-view :is(blockquote, li) > :first-child {
+  margin-top: 0;
+}
+
+.notes-view :is(blockquote, li) > :last-child {
+  margin-bottom: 0;
+}
+
+/* As wide as the table needs, up to the notes' width; a wider table scrolls inside it. */
+.notes-view .table-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-view table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-view :is(th, td) {
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.notes-view th {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.notes-view :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--line);
+}
+
+.notes-view tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+/* Markdown tables must have a header row; one left blank is only there for the syntax. */
+.notes-view thead:not(:has(th:not(:empty))) {
+  display: none;
+}
+
+.notes-view thead:not(:has(th:not(:empty))) + tbody > tr:first-child {
+  border-top: 0;
 }
 
 .notes-view img {
   max-width: 100%;
+  border-radius: 6px;
+}
+
+/* Footnotes, below the notes that refer to them. */
+.notes-view .footnotes {
+  margin-top: 1.1em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--line);
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.notes-view .footnotes > .sr-only {
+  display: none;
+}
+
+.notes-view sup {
+  line-height: 0;
 }
 
 .more {

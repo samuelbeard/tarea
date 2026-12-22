@@ -20,6 +20,8 @@ All notable changes to Tarea are recorded here. The format follows [Keep a Chang
 - Settings opens near the top of the window, so its tabs stay in place as you switch between them.
 - Editing a day's note or a todo's notes opens an editor at least as tall as the note, which grows as you type, so every line stays in view.
 - The calendar shows two dots under a day that has both todos and a day note. A day with only one of them has one dot.
+- Tables in notes have borders, a shaded header and room around the text, and scroll sideways when they are too wide to fit.
+- Headings in notes have distinct sizes, and lists, quotes, code blocks, links, dividers and footnotes are easier to read.
 
 ### Fixed
 
