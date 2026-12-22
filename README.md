@@ -9,6 +9,7 @@ A day-to-day todo app for the Mac. Each day gets its own list, unfinished todos 
 - **Projects.** Group todos by project, and collapse a project to see how many of its todos are done.
 - **Notes.** Every todo has markdown notes, with checkboxes you can tick for simple subtasks. Each day has its own note too.
 - **Updates.** Add short, dated progress notes to a todo, such as "Sent for review", and see the latest under its title.
+- **History.** See a todo's whole life as a flow diagram: the days it has been on, its status changes and your updates.
 - **Plan ahead.** Move a todo to a later day from a calendar.
 - **Keyboard first.** Press **?** to see every shortcut.
 - **Light and dark.** Follows your Mac's appearance, or pick one.

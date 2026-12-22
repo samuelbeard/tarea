@@ -55,7 +55,7 @@ pub struct Todo {
     /// Whether the notes were left open. None for todos saved before this was remembered.
     pub notes_open: Option<bool>,
     /// The todo's history, oldest first: progress notes the user wrote, and changes recorded for
-    /// them. The newest note shows under the title; the recorded changes aren't shown yet.
+    /// them. The newest note shows under the title; the rest shows only in its history.
     pub updates: Vec<Update>,
     pub filename: String,
     pub day: String,

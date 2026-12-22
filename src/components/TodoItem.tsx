@@ -1,4 +1,11 @@
-import { ChevronRight, Folder, GripVertical, Pencil, X } from "lucide-react";
+import {
+  ChevronRight,
+  Folder,
+  GripVertical,
+  History,
+  Pencil,
+  X,
+} from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -20,6 +27,7 @@ import type {
   UpdateChange,
 } from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { HistoryDialog } from "./HistoryDialog";
 import { Markdown } from "./Markdown";
 import { MoveDialog } from "./MoveDialog";
 import { normalizeProject, ProjectSuggestions } from "./ProjectSuggestions";
@@ -86,6 +94,7 @@ export function TodoItem({
   const projectBusy = useRef(false);
   const [menu, setMenu] = useState<MenuPoint | null>(null);
   const [moving, setMoving] = useState(false);
+  const [showingHistory, setShowingHistory] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [updateEditor, setUpdateEditor] = useState<UpdateEditor | null>(null);
   const [draftUpdate, setDraftUpdate] = useState("");
@@ -916,16 +925,33 @@ export function TodoItem({
                 ))}
               </div>
               <div className="menu-section">
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    closeMenu(false);
-                    startAddingUpdate();
-                  }}
-                >
-                  Add update…
-                </button>
+                <div className="menu-row">
+                  <button
+                    type="button"
+                    className="menu-item"
+                    onClick={() => {
+                      closeMenu(false);
+                      startAddingUpdate();
+                    }}
+                  >
+                    Add update…
+                  </button>
+                  <button
+                    type="button"
+                    className="menu-item menu-icon"
+                    aria-label="Show history"
+                    title="Show history"
+                    onClick={() => {
+                      closeMenu(true);
+                      setShowingHistory(true);
+                    }}
+                  >
+                    <History
+                      size={16}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
                 <button
                   type="button"
                   className="menu-item"
@@ -958,6 +984,13 @@ export function TodoItem({
           busyDays={busyDays}
           onMove={onMove}
           onClose={() => setMoving(false)}
+        />
+      ) : null}
+      {showingHistory ? (
+        <HistoryDialog
+          todo={todo}
+          today={today}
+          onClose={() => setShowingHistory(false)}
         />
       ) : null}
       {deletingUpdate ? (

@@ -40,7 +40,7 @@ export type Todo = {
   notes: string;
   /** Whether the notes were left open; null for todos saved before this was remembered. */
   notesOpen: boolean | null;
-  /** The whole history, oldest first. Only the user's own notes are shown; the newest is under the title. */
+  /** The whole history, oldest first. The newest note shows under the title; recorded changes show only in the history. */
   updates: TodoUpdate[];
   filename: string;
   day: string;

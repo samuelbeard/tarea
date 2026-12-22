@@ -1079,6 +1079,25 @@ button.update-line:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
+/* A menu item with a small, less used action at its end. */
+.menu-row {
+  display: flex;
+  gap: 2px;
+}
+
+.menu .menu-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.menu .menu-icon:hover {
+  color: var(--ink);
+}
+
 .menu .status-item {
   display: flex;
   align-items: center;
@@ -1520,6 +1539,171 @@ kbd {
   border-radius: 50%;
   background: currentColor;
   translate: -50% 0;
+}
+
+.history-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+
+/* The negative margin leaves room for the focus ring and puts the scrollbar at the edge. */
+.history-flow {
+  max-height: min(60vh, 520px);
+  margin: 16px -12px 0;
+  padding: 2px 12px;
+  overflow-y: auto;
+}
+
+.history-flow:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.history-flow ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 5px 14px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.history-start svg {
+  color: var(--accent);
+}
+
+.history-time {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--muted);
+}
+
+/* The line runs into the arrowhead below it, or around the label when there is one. */
+.history-connector::before,
+.history-connector p::after {
+  content: "";
+  display: block;
+  width: 1.5px;
+  height: 12px;
+  margin: 0 auto;
+  background: var(--field-line);
+}
+
+.history-connector p {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.history-connector p::after {
+  margin-top: 4px;
+}
+
+.history-connector svg {
+  margin: -5px 0 2px;
+  color: var(--field-line);
+}
+
+.history-day {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+.history-day.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.history-day h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.history-day.is-current h3 {
+  color: var(--ink);
+}
+
+.history-now {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+}
+
+.history-day ol {
+  margin-top: 8px;
+}
+
+.history-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding-bottom: 14px;
+  font-size: 0.9rem;
+  line-height: 18px;
+}
+
+.history-step:last-child {
+  padding-bottom: 0;
+}
+
+/* Joins each step's icon to the next one's. */
+.history-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  bottom: 2px;
+  left: 8.25px;
+  width: 1.5px;
+  background: var(--field-line);
+}
+
+.history-status {
+  font-weight: 600;
+}
+
+.history-note {
+  overflow-wrap: anywhere;
+}
+
+.history-note-icon {
+  display: grid;
+  place-items: center;
+  height: 18px;
+  color: var(--muted);
+}
+
+.history-step .history-time {
+  line-height: 18px;
 }
 
 .setup {
