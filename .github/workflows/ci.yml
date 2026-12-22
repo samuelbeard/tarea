@@ -30,3 +30,21 @@ jobs:
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+
+  # Releases are built on macOS only, so build the app there too rather than finding out at release time.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: bun install --frozen-lockfile
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+      - name: Build the app
+        # The update bundle needs the release signing key, which this job doesn't have, so skip it.
+        run: bun run tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'

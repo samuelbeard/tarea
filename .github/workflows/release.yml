@@ -1,7 +1,8 @@
 name: Release
 
 # Push a tag like v0.1.1 to build a universal macOS app and draft a GitHub release with the
-# updater manifest (latest.json). Publish the draft to make it the update testers receive.
+# updater manifest (latest.json). The release notes are that version's section of CHANGELOG.md,
+# and the run fails at once if there isn't one. Publish the draft to make it the update people receive.
 on:
   push:
     tags: ["v*"]
@@ -13,6 +14,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        run: |
+          {
+            echo "body<<CHANGELOG_EOF"
+            scripts/release-notes.sh "$GITHUB_REF_NAME"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -29,7 +38,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Tarea ${{ github.ref_name }}
-          releaseBody: See the commits since the last release for changes.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

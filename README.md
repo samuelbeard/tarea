@@ -1,29 +1,47 @@
 # Tarea
 
-A day-to-day todo app for macOS that saves everything as plain markdown files in a folder you choose.
+A day-to-day todo app for the Mac. Each day gets its own list, unfinished todos carry forward to today, and everything is saved as plain markdown files in a folder you choose, so your todos are never locked inside the app.
 
-## Installing the beta
+## What it does
 
-1. Download `Tarea_<version>_universal.dmg` from the latest release and drag Tarea to Applications.
-2. The beta isn't notarized by Apple, so macOS blocks the first launch. After that it opens normally.
-   - **macOS 15 (Sequoia) or later:** open Tarea once and dismiss the warning, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the Tarea message, and confirm.
-   - **macOS 14 or earlier:** right-click (or Control-click) Tarea → **Open** → **Open**.
-3. Tarea checks for updates when it starts, and from **Tarea → Check for Updates…**. Accept the update and it restarts on the new version.
+- **A list for every day.** Todos you didn't finish move to today when you open Tarea, so nothing gets lost.
+- **Statuses and priorities.** Mark todos in progress, blocked, complete or cancelled, and flag them high or low priority.
+- **Projects.** Group todos by project, and collapse a project to see how many of its todos are done.
+- **Notes.** Every todo has markdown notes, with checkboxes you can tick for simple subtasks. Each day has its own note too.
+- **Updates.** Add short, dated progress notes to a todo, such as "Sent for review", and see the latest under its title.
+- **Plan ahead.** Move a todo to a later day from a calendar.
+- **Keyboard first.** Press **?** to see every shortcut.
+- **Light and dark.** Follows your Mac's appearance, or pick one.
 
-Requires macOS 11 or later.
+## Download and install
 
-## Where your data lives
+Tarea needs macOS 11 or later and runs natively on both Apple silicon and Intel Macs.
 
-On first launch Tarea asks for a folder and keeps its files in a `Tarea` folder inside it. A folder synced by iCloud Drive or Dropbox works, so you can edit todos from other apps too.
+1. Download `Tarea_<version>_universal.dmg` from the [latest release](https://github.com/samuelbeard/tarea/releases/latest).
+2. Open it and drag Tarea to your Applications folder.
+3. Open Tarea and choose the folder to keep your todos in.
+
+Tarea isn't notarized by Apple yet, so macOS asks you to confirm the first time you open it. After that it opens normally.
+
+- **macOS 15 (Sequoia) or later:** open Tarea once and dismiss the warning. Then go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to the Tarea message, and confirm.
+- **macOS 14 or earlier:** right-click (or Control-click) Tarea, choose **Open**, then click **Open**.
+
+## Updates
+
+Tarea checks for a new version each time it starts, and whenever you choose **Tarea → Check for Updates…**. Accept the update and Tarea restarts on the new version. See [CHANGELOG.md](CHANGELOG.md) for what changed in each one.
+
+## Your data
+
+Tarea keeps its files in a `Tarea` folder inside the folder you choose. Pick one synced by iCloud Drive or Dropbox to keep a copy in the cloud and edit your todos from other apps too.
 
 ```
 Tarea/
   2026-10-21/
     buy-milk.md      one file per todo
-    note.md          the day's own notes (optional)
+    note.md          the day's own note (optional)
 ```
 
-Each todo is markdown with YAML frontmatter; anything after the frontmatter is the todo's notes:
+Each todo is a markdown file. The details sit in a short header at the top, and anything after it is the todo's notes:
 
 ```markdown
 ---
@@ -42,23 +60,37 @@ updates:             # optional progress updates, oldest first; the newest shows
 Oat, not dairy.
 ```
 
-Unfinished todos (incomplete, in progress, blocked) from past days move to today when Tarea starts or the date changes. Deleting a todo moves its file to the Trash. Fields Tarea doesn't know about are kept when it saves.
+Unfinished todos (incomplete, in progress or blocked) from past days move to today when Tarea starts or the date changes. Deleting a todo moves its file to the Trash, so you can get it back. Tarea keeps any fields it doesn't know about when it saves, and picks up changes made in other apps when you switch back to it.
 
-## Reporting problems
+## Privacy
 
-Open an issue or message Sam with what you did, what you expected, and what happened. If a todo file looks wrong, include it (it's plain text). Tarea's own setting (the chosen folder) is in `~/Library/Application Support/xyz.samuelbeard.tarea/settings.json`.
+Your todos stay in your folder. Tarea has no account, collects no analytics, and sends nothing anywhere. The only thing it connects to is GitHub, to check for updates.
+
+## Reporting a problem
+
+[Open an issue](https://github.com/samuelbeard/tarea/issues/new) saying what you did, what you expected, and what happened. If a todo looks wrong, attach its file (it's plain text). Tarea's own setting, the folder you chose, is in `~/Library/Application Support/xyz.samuelbeard.tarea/settings.json`.
+
+## License
+
+Tarea is open source under the [MIT License](LICENSE).
 
 ## Development
+
+Tarea is a [Tauri](https://tauri.app) app with a React front end and a Rust back end. You'll need [Bun](https://bun.sh) and [Rust](https://rustup.rs).
 
 ```bash
 bun install
 bun run tauri dev
 ```
 
-Tests and checks: `bun run build`, then `cargo test` and `cargo clippy --all-targets -- -D warnings` in `src-tauri`.
+Tests and checks: `bun run build`, then `cargo test` and `cargo clippy --all-targets -- -D warnings` in `src-tauri`. CI runs these on Linux, and also runs the tests and builds the app on macOS.
 
 ### Releasing
 
-Bump `version` in `package.json` and `src-tauri/Cargo.toml`, commit, then push a tag such as `v0.1.1`. The Release workflow builds a universal app, signs the update with the `TAURI_SIGNING_PRIVATE_KEY` secret, and drafts a GitHub release with `latest.json`. Publishing the draft makes it the update testers receive.
+1. Make sure `CHANGELOG.md` lists every change under `## [Unreleased]`.
+2. Bump `version` in `package.json` and `src-tauri/Cargo.toml` (and `src-tauri/Cargo.lock`). In `CHANGELOG.md`, rename the Unreleased section to the new version with today's date, add a new empty Unreleased section above it, and update the compare links at the bottom.
+3. Commit, then push a tag such as `v1.3.0`.
+
+The Release workflow uses that version's section of `CHANGELOG.md` as the release notes (`scripts/release-notes.sh` prints it), builds a universal app, signs the update with the `TAURI_SIGNING_PRIVATE_KEY` secret, and drafts a GitHub release with `latest.json`. Publishing the draft makes it the update everyone receives.
 
 Local release build: `TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/tarea.key)" bun run tauri build`.
